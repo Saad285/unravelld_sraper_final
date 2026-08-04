@@ -1,0 +1,25 @@
+{
+  "brand_id": "minnie_minors",
+  "brand_name": "Minnie Minors",
+  "engine_type": "shopify",
+  "base_url": "https://minnieminors.com",
+  "enabled": true,
+  "rate_limit_seconds": 1.0,
+  "pagination": {
+    "max_pages": 20,
+    "page_size": 250
+  },
+  "categories": [
+    {
+      "url_suffix": "/collections/boys",
+      "demographic": "Boys",
+      "tags": []
+    },
+    {
+      "url_suffix": "/collections/girls",
+      "demographic": "Girls",
+      "tags": []
+    }
+  ],
+  "extra": {}
+}

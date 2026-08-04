@@ -1,0 +1,32 @@
+{
+  "brand_id": "orient",
+  "brand_name": "Orient Textiles",
+  "engine_type": "shopify",
+  "base_url": "https://shopatorient.com",
+  "enabled": true,
+  "rate_limit_seconds": 1.0,
+  "pagination": {
+    "max_pages": 20,
+    "page_size": 250
+  },
+  "categories": [
+    {
+      "url_suffix": "/collections/women",
+      "demographic": "Women",
+      "tags": []
+    },
+    {
+      "url_suffix": "/collections/unstitched",
+      "demographic": "Women",
+      "tags": []
+    },
+    {
+      "url_suffix": "/collections/pret",
+      "demographic": "Women",
+      "tags": []
+    }
+  ],
+  "extra": {
+    "needs_alt_url": true
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "brand_id": "hopscotch",
+  "brand_name": "Hopscotch",
+  "engine_type": "playwright",
+  "base_url": "https://hopscotch.pk",
+  "enabled": true,
+  "rate_limit_seconds": 3.0,
+  "pagination": {
+    "max_pages": 20,
+    "page_size": 250
+  },
+  "categories": [
+    {
+      "url": "https://hopscotch.pk/collections/boys",
+      "demographic": "Kids",
+      "tags": [
+        "boys"
+      ]
+    },
+    {
+      "url": "https://hopscotch.pk/collections/girls",
+      "demographic": "Kids",
+      "tags": [
+        "girls"
+      ]
+    },
+    {
+      "url": "https://hopscotch.pk/collections/infants",
+      "demographic": "Kids",
+      "tags": [
+        "infants"
+      ]
+    }
+  ],
+  "selectors": {
+    "product_card": ".product-tile, .t4s-product, .plp-tile, .grid__item, .product-item, .product-card, .product, .item",
+    "title": "h2, h3, .product-title, .card__heading, .t4s-product-title, .title, .pdp-link, .link",
+    "price": ".price, .product-price, .money, .t4s-product-price, .current-price, .cc-price",
+    "original_price": ".price-standard, .compare-at-price, .old-price",
+    "image": "img::attr(src), img::attr(data-src), img::attr(data-original)",
+    "link": "a::attr(href)"
+  },
+  "playwright_options": {
+    "scroll_count": 10,
+    "scroll_delay_ms": 1000,
+    "wait_for_selector": ".product-card, .product-item",
+    "intercept_patterns": [
+      "products",
+      "search",
+      "catalog"
+    ]
+  },
+  "extra": {}
+}

@@ -1,0 +1,30 @@
+{
+  "brand_id": "saya",
+  "brand_name": "Saya",
+  "engine_type": "shopify",
+  "base_url": "https://saya.pk",
+  "enabled": true,
+  "rate_limit_seconds": 1.0,
+  "pagination": {
+    "max_pages": 20,
+    "page_size": 250
+  },
+  "categories": [
+    {
+      "url_suffix": "/collections/women",
+      "demographic": "Women",
+      "tags": []
+    },
+    {
+      "url_suffix": "/collections/unstitched",
+      "demographic": "Women",
+      "tags": []
+    },
+    {
+      "url_suffix": "/collections/pret",
+      "demographic": "Women",
+      "tags": []
+    }
+  ],
+  "extra": {}
+}

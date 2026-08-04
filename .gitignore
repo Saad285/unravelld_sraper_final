@@ -1,0 +1,17 @@
+# Ignore large uncompressed datasets (GitHub 100MB limit)
+output/*.csv
+output/*.jsonl
+output/*.json
+output/*.png
+output/*.html
+!datasets.zip
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.env
+
+# MacOS
+.DS_Store

@@ -1,0 +1,33 @@
+{
+  "brand_id": "image_store",
+  "brand_name": "Image",
+  "engine_type": "shopify",
+  "base_url": "https://imageestore.com",
+  "enabled": false,
+  "rate_limit_seconds": 1.0,
+  "pagination": {
+    "max_pages": 20,
+    "page_size": 250
+  },
+  "categories": [
+    {
+      "url_suffix": "/collections/women",
+      "demographic": "Women",
+      "tags": []
+    },
+    {
+      "url_suffix": "/collections/unstitched",
+      "demographic": "Women",
+      "tags": []
+    },
+    {
+      "url_suffix": "/collections/pret",
+      "demographic": "Women",
+      "tags": []
+    }
+  ],
+  "extra": {
+    "status": "unreachable",
+    "reason": "connection_refused"
+  }
+}

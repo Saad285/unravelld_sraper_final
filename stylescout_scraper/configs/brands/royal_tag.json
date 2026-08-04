@@ -1,0 +1,25 @@
+{
+  "brand_id": "royal_tag",
+  "brand_name": "Royal Tag",
+  "engine_type": "shopify",
+  "base_url": "https://royaltag.com.pk",
+  "enabled": true,
+  "rate_limit_seconds": 1.0,
+  "pagination": {
+    "max_pages": 20,
+    "page_size": 250
+  },
+  "categories": [
+    {
+      "url_suffix": "/collections/men",
+      "demographic": "Men",
+      "tags": []
+    },
+    {
+      "url_suffix": "/collections/man",
+      "demographic": "Men",
+      "tags": []
+    }
+  ],
+  "extra": {}
+}

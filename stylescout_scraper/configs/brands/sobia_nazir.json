@@ -1,0 +1,38 @@
+{
+  "brand_id": "sobia_nazir",
+  "brand_name": "Sobia Nazir",
+  "engine_type": "playwright",
+  "base_url": "https://sobianazir.net",
+  "enabled": true,
+  "rate_limit_seconds": 1.0,
+  "pagination": {
+    "max_pages": 20,
+    "page_size": 250
+  },
+  "categories": [
+    {
+      "url_suffix": "/collections/women",
+      "demographic": "Women",
+      "tags": []
+    },
+    {
+      "url_suffix": "/collections/unstitched",
+      "demographic": "Women",
+      "tags": []
+    },
+    {
+      "url_suffix": "/collections/pret",
+      "demographic": "Women",
+      "tags": []
+    }
+  ],
+  "extra": {},
+  "selectors": {
+    "product_card": ".product-tile, .t4s-product, .plp-tile, .grid__item, .product-item, .product-card, .product, .item",
+    "title": "h2, h3, .product-title, .card__heading, .t4s-product-title, .title, .pdp-link, .link",
+    "price": ".price, .product-price, .money, .t4s-product-price, .current-price, .cc-price",
+    "original_price": ".price-standard, .compare-at-price, .old-price",
+    "image": "img::attr(src), img::attr(data-src), img::attr(data-original)",
+    "link": "a::attr(href)"
+  }
+}

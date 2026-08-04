@@ -1,0 +1,17 @@
+{
+  "_comment_usage": "Copy this file and rename to your_brand.json. Fill in the fields below.",
+  "brand_id": "your_brand_snake_case",
+  "brand_name": "Your Brand Display Name",
+  "engine_type": "shopify | static | playwright",
+  "base_url": "https://example.com",
+  "enabled": true,
+  "rate_limit_seconds": 1.0,
+  "pagination": {
+    "max_pages": 20,
+    "page_size": 250
+  },
+  "categories": [],
+  "selectors": {},
+  "playwright_options": {},
+  "extra": {}
+}
