@@ -22,6 +22,7 @@ from stylescout_scraper.core.telemetry import ScrapeRunReport, track_execution
 from stylescout_scraper.core.exceptions import BrandScraperException
 from stylescout_scraper.core.base_scraper import BaseBrandScraper
 from stylescout_scraper.engines import ENGINE_MAP, ShopifyEngine, StaticEngine, PlaywrightEngine
+from stylescout_scraper.pipelines.supabase_pipeline import upload_products_to_supabase
 
 
 class ScraperOrchestrator:
@@ -41,11 +42,13 @@ class ScraperOrchestrator:
         max_shopify_concurrent: int = 1,
         max_static_concurrent: int = 3,
         output_dir: Path | None = None,
+        supabase_enabled: bool = False,
     ):
         self.configs_dir = configs_dir or self.DEFAULT_CONFIGS_DIR
         self.max_shopify_concurrent = max_shopify_concurrent
         self.max_static_concurrent = max_static_concurrent
         self.output_dir = output_dir
+        self.supabase_enabled = supabase_enabled
         self.logger = logging.getLogger("stylescout.orchestrator")
 
         # Accumulated results across all engine batches
@@ -233,8 +236,8 @@ class ScraperOrchestrator:
                 products, report = await _tracked_scrape()
                 self.all_products.extend(products)
                 self.all_reports.append(report)
-                
-                # Streaming to disk immediately to prevent RAM loss
+
+                # 1. Stream to disk immediately to prevent RAM loss
                 if self.output_dir and products:
                     import json
                     import dataclasses
@@ -247,13 +250,30 @@ class ScraperOrchestrator:
                             except AttributeError:
                                 f.write(json.dumps(dataclasses.asdict(p)) + "\n")
 
+                # 2. Stream directly to Supabase (per-brand, no file needed)
+                if self.supabase_enabled and products:
+                    self.logger.info(
+                        "  |- Uploading %d products from %s to Supabase...",
+                        len(products), brand_id,
+                    )
+                    try:
+                        stats = upload_products_to_supabase(products, batch_size=100)
+                        self.logger.info(
+                            "  |- Supabase [%s]: %d upserted | %d skipped | %d errors",
+                            brand_id, stats["uploaded"], stats["skipped"], stats["errors"],
+                        )
+                    except Exception as sup_exc:
+                        self.logger.error(
+                            "  |- Supabase upload FAILED for %s: %s", brand_id, sup_exc
+                        )
+
                 self.logger.info(
-                    "  |- %-20s OK – %d product(s) in %.2fs",
+                    "  |- %-20s OK - %d product(s) in %.2fs",
                     brand_id, len(products), report.to_dict().get("duration_seconds", 0),
                 )
             except BrandScraperException as exc:
                 self.logger.error("  |- %-20s FAILED (BrandScraperException): %s", brand_id, exc)
-            except Exception as exc:  # noqa: BLE001 – intentional broad catch
+            except Exception as exc:  # noqa: BLE001 - intentional broad catch
                 self.logger.exception("  |- %-20s UNEXPECTED ERROR: %s", brand_id, exc)
 
         # Acquire semaphore if provided (concurrent batches), else run directly
@@ -270,7 +290,7 @@ class ScraperOrchestrator:
     def print_summary(self) -> None:
         """Print a formatted summary table of the scrape run to stdout."""
         header = f"{'Brand':<25} {'Engine':<12} {'Products':>10} {'Duration':>10} {'Status':<10}"
-        separator = "─" * len(header)
+        separator = "-" * len(header)
 
         print(f"\n{separator}")
         print("  STYLESCOUT SCRAPE SUMMARY")
@@ -287,7 +307,7 @@ class ScraperOrchestrator:
             engine = rd.get("engine_type", "unknown")
             count = rd.get("total_records", 0)
             duration = rd.get("duration_seconds", 0.0)
-            status = "✓ OK" if rd.get("success", False) else "✗ FAIL"
+            status = "OK" if rd.get("success", False) else "FAIL"
 
             print(f"{brand:<25} {engine:<12} {count:>10} {duration:>9.2f}s {status:<10}")
             total_products += count
@@ -296,3 +316,4 @@ class ScraperOrchestrator:
         print(separator)
         print(f"{'TOTAL':<25} {'':12} {total_products:>10} {total_duration:>9.2f}s")
         print(f"{separator}\n")
+

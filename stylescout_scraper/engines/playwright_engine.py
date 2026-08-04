@@ -511,6 +511,7 @@ class PlaywrightEngine(BaseBrandScraper):
             product_url=product_url,
             image_urls=image_urls,
             sizes=sizes,
+            available_sizes=[],
             colors=colors,
             category_tags=category_tags,
             gender=demographic,

@@ -308,7 +308,7 @@ class ShopifyEngine(BaseBrandScraper):
         ]
 
         # --- Sizes & Colours ---
-        sizes, colors = self._extract_sizes_and_colors(product_data)
+        sizes, available_sizes, colors = self._extract_sizes_and_colors(product_data)
 
         # --- Product URL ---
         product_url = self._build_product_url(f"/products/{handle}")
@@ -349,6 +349,7 @@ class ShopifyEngine(BaseBrandScraper):
             product_url=product_url,
             image_urls=image_urls,
             sizes=sizes,
+            available_sizes=available_sizes,
             colors=colors,
             category_tags=category_tags,
             gender=demographic,
@@ -363,30 +364,25 @@ class ShopifyEngine(BaseBrandScraper):
     def _extract_sizes_and_colors(
         self,
         product_data: dict[str, Any],
-    ) -> tuple[list[str], list[str]]:
-        """Extract sizes and colours from the Shopify ``options`` array.
+    ) -> tuple[list[str], list[str], list[str]]:
+        """Extract all sizes, available sizes, and colours from Shopify variants.
 
-        Shopify stores options as::
-
-            "options": [
-                {"name": "Size",  "values": ["S", "M", "L"]},
-                {"name": "Color", "values": ["Black", "White"]}
-            ]
-
-        If ``options`` is absent we fall back to parsing variant titles
-        (which are typically ``"S / Black"`` style strings).
+        Returns:
+            (all_sizes, available_sizes, colors)
+            - all_sizes      : every size option on the product
+            - available_sizes: only sizes where at least one variant is in stock
+            - colors         : all colour options
         """
-
         sizes: list[str] = []
         colors: list[str] = []
 
         options: list[dict[str, Any]] = product_data.get("options", [])
+        size_option_position: int | None = None  # which option position is "size"
 
         if options:
             for opt in options:
                 opt_name: str = (opt.get("name") or "").strip().lower()
                 opt_values: list[str] = opt.get("values", [])
-                # Filter out empty / "Default Title" placeholder values
                 clean_values = [
                     v for v in opt_values
                     if v and v.lower() != "default title"
@@ -394,17 +390,17 @@ class ShopifyEngine(BaseBrandScraper):
 
                 if opt_name in {"size", "sizes", "taille"}:
                     sizes = clean_values
+                    size_option_position = opt.get("position")  # 1-indexed
                 elif opt_name in {"color", "colour", "colors", "colours", "couleur"}:
                     colors = clean_values
 
-        # Fallback: derive from variant titles when options are empty
+        # Fallback: derive from variant option fields when options are missing
         if not sizes and not colors:
             variants: list[dict[str, Any]] = product_data.get("variants", [])
             seen_sizes: set[str] = set()
             seen_colors: set[str] = set()
 
             for variant in variants:
-                # option1 is typically size, option2 is colour
                 opt1: str = str(variant.get("option1", "") or "").strip()
                 opt2: str = str(variant.get("option2", "") or "").strip()
 
@@ -417,7 +413,39 @@ class ShopifyEngine(BaseBrandScraper):
                         seen_colors.add(opt2)
                         colors.append(opt2)
 
-        return sizes, colors
+        # --- Compute available_sizes from variant stock ---
+        # A size is "available" if ANY variant with that size has available=True
+        variants: list[dict[str, Any]] = product_data.get("variants", [])
+        available_size_set: set[str] = set()
+
+        for variant in variants:
+            if not variant.get("available", False):
+                continue  # this variant is out of stock — skip
+
+            # Determine which option slot holds the size value
+            if size_option_position == 1:
+                size_val = str(variant.get("option1", "") or "").strip()
+            elif size_option_position == 2:
+                size_val = str(variant.get("option2", "") or "").strip()
+            elif size_option_position == 3:
+                size_val = str(variant.get("option3", "") or "").strip()
+            else:
+                # fallback: option2 is usually size when no explicit position
+                size_val = str(variant.get("option2", "") or "").strip()
+                if not size_val:
+                    size_val = str(variant.get("option1", "") or "").strip()
+
+            if size_val and size_val.lower() != "default title":
+                available_size_set.add(size_val)
+
+        # Preserve original order from sizes list
+        available_sizes = [s for s in sizes if s in available_size_set]
+        # Add any available sizes not in the original list (edge case)
+        for s in available_size_set:
+            if s not in available_sizes:
+                available_sizes.append(s)
+
+        return sizes, available_sizes, colors
 
     # ------------------------------------------------------------------
     # Demographic inference

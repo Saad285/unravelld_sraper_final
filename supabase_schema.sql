@@ -1,109 +1,82 @@
-﻿-- ==============================================================================
--- StyleScout Pakistan - Supabase Vector Database Schema (pgvector)
+-- ==============================================================================
+-- StyleScout Pakistan - Supabase Schema Setup
+-- Run this in your Supabase SQL Editor (Dashboard → SQL Editor → New Query)
 -- ==============================================================================
 
+-- Enable pgvector for embeddings (required for AI features)
 CREATE EXTENSION IF NOT EXISTS vector;
 
+-- ==============================================================================
+-- PRODUCTS TABLE
+-- ==============================================================================
 CREATE TABLE IF NOT EXISTS stylescout_products (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    
-    brand_id VARCHAR(100) NOT NULL,
-    title VARCHAR(255) NOT NULL,
-    product_url TEXT NOT NULL UNIQUE,
-    image_urls TEXT[] NOT NULL,
-    current_price DECIMAL(10, 2) NOT NULL,
-    original_price DECIMAL(10, 2) NOT NULL,
-    price_to_market_ratio DECIMAL(5, 2),
-    is_fake_discount BOOLEAN DEFAULT FALSE,
-    
-    ml_gender VARCHAR(50),
-    ml_category VARCHAR(50),
-    ml_structure VARCHAR(50),
-    ml_color_family VARCHAR(50),
-    ml_dominant_hex VARCHAR(7),
-    
-    -- Dual-Embedding Architecture
-    visual_embedding VECTOR(512),   -- Marqo-FashionCLIP
-    text_embedding VECTOR(1536),    -- OpenAI text-embedding-3-small
-    
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    brand_id         VARCHAR(100)    NOT NULL,
+    title            VARCHAR(255)    NOT NULL,
+    product_url      TEXT            NOT NULL UNIQUE,
+    image_urls       TEXT[]          NOT NULL DEFAULT '{}',
+    current_price    DECIMAL(10, 2)  NOT NULL DEFAULT 0,
+    original_price   DECIMAL(10, 2)  NOT NULL DEFAULT 0,
+    price_to_market_ratio DECIMAL(5, 4),
+    is_fake_discount BOOLEAN         DEFAULT FALSE,
+
+    -- ML-enriched fields (filled by run_ml_pipeline.py after scraping)
+    ml_gender        VARCHAR(50),
+    ml_category      VARCHAR(50),
+    ml_structure     VARCHAR(50),
+    ml_color_family  VARCHAR(50),
+    ml_dominant_hex  VARCHAR(7),
+
+    -- Vector embeddings (filled by embedding pipeline)
+    -- Uncomment these only after pgvector is confirmed enabled:
+    -- visual_embedding VECTOR(512),   -- Marqo-FashionCLIP
+    -- text_embedding   VECTOR(1536),  -- OpenAI text-embedding-3-small
+
+    created_at       TIMESTAMPTZ     DEFAULT NOW(),
+    updated_at       TIMESTAMPTZ     DEFAULT NOW()
 );
 
--- Indices for ultra-fast search
-CREATE INDEX ON stylescout_products USING hnsw (visual_embedding vector_cosine_ops) WITH (m = 16, ef_construction = 64);
-CREATE INDEX ON stylescout_products USING hnsw (text_embedding vector_cosine_ops) WITH (m = 16, ef_construction = 64);
+-- Index for fast brand-level queries
+CREATE INDEX IF NOT EXISTS idx_stylescout_brand_id ON stylescout_products(brand_id);
+CREATE INDEX IF NOT EXISTS idx_stylescout_gender   ON stylescout_products(ml_gender);
+CREATE INDEX IF NOT EXISTS idx_stylescout_category ON stylescout_products(ml_category);
+
+-- Auto-update updated_at on row change
+CREATE OR REPLACE FUNCTION update_updated_at_column()
+RETURNS TRIGGER AS $$
+BEGIN
+    NEW.updated_at = NOW();
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE OR REPLACE TRIGGER trg_stylescout_updated_at
+    BEFORE UPDATE ON stylescout_products
+    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 
 -- ==============================================================================
--- HYBRID SEARCH FUNCTION (Text + Visual Combination)
--- ==============================================================================
-CREATE OR REPLACE FUNCTION hybrid_match_products (
-  visual_query VECTOR(512),
-  text_query VECTOR(1536),
-  visual_weight FLOAT,  -- e.g., 0.5 (50% importance to visual look)
-  text_weight FLOAT,    -- e.g., 0.5 (50% importance to text context)
-  match_count INT
-)
-RETURNS TABLE (
-  id UUID,
-  brand_id VARCHAR,
-  title VARCHAR,
-  product_url TEXT,
-  image_urls TEXT[],
-  current_price DECIMAL,
-  combined_similarity FLOAT
-)
-LANGUAGE sql STABLE
-AS $$
-  SELECT
-    id,
-    brand_id,
-    title,
-    product_url,
-    image_urls,
-    current_price,
-    -- Calculate combined similarity score (1.0 is a perfect match)
-    (visual_weight * (1 - (stylescout_products.visual_embedding <=> visual_query))) +
-    (text_weight * (1 - (stylescout_products.text_embedding <=> text_query))) AS combined_similarity
-  FROM stylescout_products
-  ORDER BY 
-    -- Sort by combined distance (ascending)
-    (visual_weight * (stylescout_products.visual_embedding <=> visual_query)) +
-    (text_weight * (stylescout_products.text_embedding <=> text_query)) ASC
-  LIMIT match_count;
-$$;
-
--- ==============================================================================
--- AI STYLIST USER MEMORY (Long-Term Personalization via RAG)
+-- USER MEMORY TABLE (for AI Stylist chatbot personalization)
 -- ==============================================================================
 CREATE TABLE IF NOT EXISTS stylescout_user_memory (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    user_id VARCHAR(100) NOT NULL,
-    memory_text TEXT NOT NULL,  -- e.g., "User strictly wears size Medium", "User prefers lawn over khaddar"
-    memory_vector VECTOR(1536), -- OpenAI text-embedding-3-small (1536 dimensions)
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+    id          UUID    PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id     VARCHAR(100) NOT NULL,
+    memory_text TEXT         NOT NULL,
+    -- memory_vector VECTOR(1536),   -- Uncomment after embedding pipeline
+    created_at  TIMESTAMPTZ  DEFAULT NOW()
 );
 
--- Index for fast user memory retrieval
-CREATE INDEX ON stylescout_user_memory USING hnsw (memory_vector vector_cosine_ops) WITH (m = 16, ef_construction = 64);
+CREATE INDEX IF NOT EXISTS idx_user_memory_user_id ON stylescout_user_memory(user_id);
 
--- Function to retrieve a specific user's stylistic preferences based on the current chat context
-CREATE OR REPLACE FUNCTION get_user_context (
-  query_vector VECTOR(1536),
-  target_user_id VARCHAR,
-  match_count INT
-)
-RETURNS TABLE (
-  memory_text TEXT,
-  similarity FLOAT
-)
-LANGUAGE sql STABLE
-AS $$
-  SELECT
-    memory_text,
-    1 - (stylescout_user_memory.memory_vector <=> query_vector) AS similarity
-  FROM stylescout_user_memory
-  WHERE user_id = target_user_id
-  ORDER BY stylescout_user_memory.memory_vector <=> query_vector ASC
-  LIMIT match_count;
-$$;
+-- ==============================================================================
+-- VERIFY SETUP
+-- ==============================================================================
+SELECT 
+    'stylescout_products' AS table_name,
+    COUNT(*) AS row_count
+FROM stylescout_products
+UNION ALL
+SELECT 
+    'stylescout_user_memory',
+    COUNT(*)
+FROM stylescout_user_memory;

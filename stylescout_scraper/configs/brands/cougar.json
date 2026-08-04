@@ -9,18 +9,7 @@
     "max_pages": 20,
     "page_size": 250
   },
-  "categories": [
-    {
-      "url_suffix": "/collections/men",
-      "demographic": "Men",
-      "tags": []
-    },
-    {
-      "url_suffix": "/collections/man",
-      "demographic": "Men",
-      "tags": []
-    }
-  ],
+  "categories": [],
   "extra": {
     "needs_alt_url": true
   }

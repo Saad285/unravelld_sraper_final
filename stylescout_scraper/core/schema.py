@@ -38,7 +38,8 @@ def safe_float(value: object, default: float = 0.0) -> float:
 class ProductAttributes:
     """Nested attribute bag carried by every ScrapedProduct."""
 
-    sizes: list[str] = field(default_factory=list)
+    sizes: list[str] = field(default_factory=list)          # all sizes on product
+    available_sizes: list[str] = field(default_factory=list) # sizes currently in stock
     colors: list[str] = field(default_factory=list)
     category_tags: list[str] = field(default_factory=list)
     gender: str = ""

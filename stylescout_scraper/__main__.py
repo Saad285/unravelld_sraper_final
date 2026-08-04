@@ -33,9 +33,13 @@ import logging
 import sys
 from pathlib import Path
 
+from dotenv import load_dotenv
+load_dotenv()
+
 from stylescout_scraper.core.config_loader import load_all_brands
 from stylescout_scraper.orchestrator import ScraperOrchestrator
 from stylescout_scraper.pipelines import OutputPipeline
+from stylescout_scraper.pipelines.supabase_pipeline import test_supabase_connection
 
 logger = logging.getLogger("stylescout.cli")
 
@@ -109,17 +113,25 @@ def _print_dry_run(configs_dir: Path, brand_filter: list[str] | None,
 # ------------------------------------------------------------------
 
 async def _run_scrape(args: argparse.Namespace) -> None:
-    """Create orchestrator, run scrape, export results via pipeline."""
-    # Resolve configs directory
+    """Create orchestrator, run scrape, stream results to Supabase + local files."""
     configs_dir = args.configs_dir if args.configs_dir else None
 
-    # Initialize orchestrator
+    # Check if Supabase should be used (default ON unless --no-db is passed)
+    supabase_enabled = not args.no_db
+
+    if supabase_enabled:
+        logger.info("Supabase streaming enabled - products will be uploaded per brand")
+    else:
+        logger.info("Supabase disabled (--no-db flag) - saving to local files only")
+
+    # Initialize orchestrator — Supabase upload happens inside per brand
     orchestrator = ScraperOrchestrator(
         configs_dir=configs_dir,
-        output_dir=args.output_dir
+        output_dir=args.output_dir,
+        supabase_enabled=supabase_enabled,
     )
 
-    # Execute the scrape run
+    # Execute the scrape run (products stream to Supabase inside orchestrator)
     products, reports = await orchestrator.run_all(
         brand_filter=args.brands,
         engine_filter=args.engines,
@@ -129,36 +141,17 @@ async def _run_scrape(args: argparse.Namespace) -> None:
     try:
         orchestrator.print_summary()
     except Exception as e:
-        logger.warning(f"Could not print summary due to encoding error: {e}")
+        logger.warning("Could not print summary: %s", e)
 
     if not products:
         logger.warning("No products scraped - skipping export")
         return
 
-    # Initialize output pipeline
-    pipeline = OutputPipeline(output_dir=args.output_dir)
-
-    # Export in the requested format(s)
-    if args.format in ("json", "both"):
-        json_path = pipeline.export_json(products)
-        logger.info("JSON export -> %s", json_path)
-
-    if args.format in ("jsonl", "both"):
-        jsonl_path = pipeline.export_jsonl(products)
-        logger.info("JSONL export -> %s", jsonl_path)
-
-    # Always export telemetry (for Module 12 Admin Panel)
-    telemetry_path = pipeline.export_telemetry(reports)
-    logger.info("Telemetry export -> %s", telemetry_path)
-
-    # Always export brand summary
-    brand_summary_path = pipeline.export_brand_summary(products)
-    logger.info("Brand summary -> %s", brand_summary_path)
-
     # Grand total
     print(f"\n{'=' * 60}")
     print(f"  GRAND TOTAL: {len(products)} products from {len(reports)} brands")
-    print(f"  Output directory: {args.output_dir.resolve()}")
+    if supabase_enabled:
+        print(f"  All products streamed live to Supabase during scraping.")
     print(f"{'=' * 60}\n")
 
 
@@ -202,8 +195,16 @@ def main() -> None:
         help="Load configs and show what would be scraped without actually scraping",
     )
     parser.add_argument(
-        "--format", choices=["json", "jsonl", "both"], default="both",
-        help="Output format (default: both)",
+        "--format", choices=["json", "jsonl", "both", "none"], default="none",
+        help="Also export to local files (default: none — DB only)",
+    )
+    parser.add_argument(
+        "--no-db", action="store_true",
+        help="Skip Supabase upload and save to local files only",
+    )
+    parser.add_argument(
+        "--test-db", action="store_true",
+        help="Test Supabase connection and show existing row count, then exit",
     )
     parser.add_argument(
         "-v", "--verbose", action="store_true",
@@ -221,6 +222,12 @@ def main() -> None:
 
     logger.info("StyleScout Scraper starting up…")
 
+    # DB test mode: just check Supabase connection and exit
+    if args.test_db:
+        setup_logging(verbose=True)
+        ok = test_supabase_connection()
+        sys.exit(0 if ok else 1)
+
     # Dry-run mode: display config summary and exit
     if args.dry_run:
         configs_dir = args.configs_dir or ScraperOrchestrator.DEFAULT_CONFIGS_DIR
@@ -231,10 +238,9 @@ def main() -> None:
     try:
         asyncio.run(_run_scrape(args))
     except KeyboardInterrupt:
-        # Graceful shutdown on Ctrl+C
-        print("\n\n⚠  Scraping interrupted by user (Ctrl+C)")
+        print("\n\nScraping interrupted by user (Ctrl+C)")
         logger.warning("Scraping interrupted by user")
-        sys.exit(130)  # Standard exit code for SIGINT
+        sys.exit(130)
     except Exception as exc:
         logger.exception("Fatal error during scrape run: %s", exc)
         sys.exit(1)

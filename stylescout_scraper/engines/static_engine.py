@@ -337,6 +337,7 @@ class StaticEngine(BaseBrandScraper):
             product_url=product_url,
             image_urls=image_urls,
             sizes=[],  # Sizes require PDP fetch — not available on listing pages
+            available_sizes=[],  # Static scrapers don't parse stock-per-size yet
             colors=[],  # Same for colours
             category_tags=category_tags,
             gender=demographic,

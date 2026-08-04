@@ -60,6 +60,7 @@ class BaseBrandScraper(ABC):
         product_url: str,
         image_urls: list[str | None],
         sizes: list[str | None],
+        available_sizes: list[str | None],
         colors: list[str | None],
         category_tags: list[str | None],
         gender: str,
@@ -93,6 +94,7 @@ class BaseBrandScraper(ABC):
             A fully-populated :class:`ScrapedProduct`.
         """
         raw_sizes = [s for s in sizes if s is not None]
+        raw_available_sizes = [s for s in available_sizes if s is not None]
         raw_colors = [c for c in colors if c is not None]
         raw_tags = [t for t in category_tags if t is not None]
         
@@ -119,6 +121,7 @@ class BaseBrandScraper(ABC):
             in_stock=in_stock,
             raw_attributes=ProductAttributes(
                 sizes=raw_sizes,
+                available_sizes=raw_available_sizes,
                 colors=raw_colors,
                 category_tags=raw_tags,
                 gender=gender.strip() if gender else "",
