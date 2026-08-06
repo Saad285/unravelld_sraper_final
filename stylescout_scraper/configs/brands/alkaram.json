@@ -5,46 +5,25 @@
   "base_url": "https://www.alkaramstudio.com",
   "enabled": true,
   "rate_limit_seconds": 1.0,
+  "currency": "PKR",
   "pagination": {
     "max_pages": 20,
     "page_size": 250
   },
+  "option_aliases": {
+    "color": ["color", "colour", "colors", "colours", "couleur", "shade", "colorway", "rang"],
+    "size": ["size", "sizes", "taille", "saiz"]
+  },
+  "exclude_url_suffixes": ["/collections/sale", "/collections/all", "/collections/new-arrivals"],
+  "demographic_priority": ["Kids", "Boys", "Girls", "Women", "Men"],
   "categories": [
-    {
-      "url_suffix": "/collections/men",
-      "demographic": "Men",
-      "tags": []
-    },
-    {
-      "url_suffix": "/collections/man",
-      "demographic": "Men",
-      "tags": []
-    },
-    {
-      "url_suffix": "/collections/women",
-      "demographic": "Women",
-      "tags": []
-    },
-    {
-      "url_suffix": "/collections/unstitched",
-      "demographic": "Women",
-      "tags": []
-    },
-    {
-      "url_suffix": "/collections/pret",
-      "demographic": "Women",
-      "tags": []
-    },
-    {
-      "url_suffix": "/collections/boys",
-      "demographic": "Boys",
-      "tags": []
-    },
-    {
-      "url_suffix": "/collections/girls",
-      "demographic": "Girls",
-      "tags": []
-    }
+    { "url_suffix": "/collections/men", "demographic": "Men", "tags": [] },
+    { "url_suffix": "/collections/man", "demographic": "Men", "tags": [] },
+    { "url_suffix": "/collections/women", "demographic": "Women", "tags": [] },
+    { "url_suffix": "/collections/unstitched", "demographic": "Women", "tags": [] },
+    { "url_suffix": "/collections/pret", "demographic": "Women", "tags": [] },
+    { "url_suffix": "/collections/boys", "demographic": "Boys", "tags": [] },
+    { "url_suffix": "/collections/girls", "demographic": "Girls", "tags": [] }
   ],
   "extra": {}
 }

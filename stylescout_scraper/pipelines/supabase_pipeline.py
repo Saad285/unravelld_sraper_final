@@ -59,7 +59,8 @@ def _product_to_row(product_dict: dict) -> dict[str, Any]:
 
     # --- Color ---
     colors = normalized.get("colors", [])
-    ml_color_family = colors[0].get("family") if colors else None
+    # User requested to save the exact extracted color name instead of the generic family bucket
+    ml_color_family = colors[0].get("exact") if colors else None
     ml_dominant_hex = colors[0].get("hex_code") if colors else None
 
     # --- Prices ---

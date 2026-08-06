@@ -3,6 +3,7 @@ import numpy as np
 import webcolors
 import colour
 from typing import List
+import matplotlib.colors as mc
 
 from .schema import NormalizedAttributes, NormalizedColor
 
@@ -17,7 +18,7 @@ COLOR_MAP = {
     "Pink": ["fuchsia", "rose", "peach", "magenta", "salmon", "blush", "hot pink", "coral", "tea pink"],
     "Yellow": ["mustard", "lemon", "amber", "gold", "canary"],
     "Purple": ["plum", "lavender", "violet", "lilac", "mauve", "eggplant"],
-    "Neutral": ["beige", "camel", "sand", "ivory", "taupe", "khaki", "nude", "fawn", "cream", "off white", "off-white"],
+    "Neutral": ["beige", "camel", "sand", "ivory", "taupe", "khaki", "nude", "fawn", "cream", "off white", "off-white", "almond"],
     "Black": ["charcoal", "obsidian", "jet black", "ink", "black"],
     "White": ["snow", "pearl", "chalk", "milky", "white"],
     "Grey": ["silver", "ash", "slate", "graphite", "steel", "grey", "gray"],
@@ -47,7 +48,7 @@ SHADE_HEX = {
     "fuchsia": "#FF00FF", "rose": "#FF007F", "peach": "#FFE5B4", "magenta": "#FF00FF", "salmon": "#FA8072",
     "mustard": "#FFDB58", "lemon": "#FFF700", "amber": "#FFBF00", "gold": "#FFD700",
     "plum": "#DDA0DD", "lavender": "#E6E6FA", "lilac": "#C8A2C8", "mauve": "#E0B0FF",
-    "beige": "#F5F5DC", "camel": "#C19A6B", "ivory": "#FFFFF0", "taupe": "#483C32", "khaki": "#C3B091", "nude": "#F2E8DA", "fawn": "#E5AA70",
+    "beige": "#F5F5DC", "camel": "#C19A6B", "ivory": "#FFFFF0", "taupe": "#483C32", "khaki": "#C3B091", "nude": "#F2E8DA", "fawn": "#E5AA70", "almond": "#EED9C4",
     "charcoal": "#36454F", "obsidian": "#0B1215",
     "silver": "#C0C0C0", "ash": "#B2BEB5", "slate": "#708090",
     "chocolate": "#D2691E", "coffee": "#6F4E37", "mocha": "#493D26", "rust": "#B7410E", "copper": "#B87333", "tan": "#D2B48C"
@@ -162,8 +163,16 @@ class ProductNormalizer:
             if not found:
                 # ADVANCED: Mathematical LAB Distance Clustering
                 try:
-                    # Attempt to get hex if it's a standard web color (e.g. "Indigo")
-                    fallback_hex = webcolors.name_to_hex(raw_c_low)
+                    # Attempt to get hex if it's a standard web color or XKCD color
+                    fallback_hex = None
+                    try:
+                        fallback_hex = webcolors.name_to_hex(raw_c_low)
+                    except ValueError:
+                        xkcd_key = f"xkcd:{raw_c_low}"
+                        if xkcd_key in mc.XKCD_COLORS:
+                            fallback_hex = mc.XKCD_COLORS[xkcd_key].upper()
+                        else:
+                            raise ValueError(f"Color {raw_c_low} not found in webcolors or XKCD")
                     
                     rgb = np.array(webcolors.hex_to_rgb(fallback_hex)) / 255.0
                     xyz = colour.sRGB_to_XYZ(rgb)

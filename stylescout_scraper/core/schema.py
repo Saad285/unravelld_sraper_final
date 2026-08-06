@@ -96,8 +96,29 @@ class ScrapedProduct:
     raw_current_price: float = 0.0
     raw_original_price: float = 0.0
     raw_sku: str = ""
+
+    # --- Stable Shopify identity fields (Point 6) ---
+    # These never change for a given product on a given store and should be
+    # used as the primary key when deciding new-vs-update during DB upserts.
+    shopify_product_id: str = ""          # Shopify numeric product ID (stable)
+    handle: str = ""                       # URL handle (stable, human-readable)
+    vendor: str = ""                       # Vendor string from Shopify metadata
+    product_type: str = ""                 # Shopify product_type classification
+    all_skus: list[str] = field(default_factory=list)  # All variant SKUs, deduplicated
+
     product_url: str = ""
     image_urls: list[str] = field(default_factory=list)
+
+    # --- Color → image mapping (Point 2) ---
+    # Maps each color name to the list of image URLs tagged to that color by
+    # Shopify's variant_ids mechanism. Images not tagged to any variant are
+    # stored under the special key "_untagged" (lifestyle shots / fallback).
+    color_images: dict[str, list[str]] = field(default_factory=dict)
+    
+    # --- Color extraction metadata (Cases 3 & 4) ---
+    color_needs_review: bool = False
+    color_extraction_method: str = ""
+
     description: str = ""
     size_chart_html: str = ""
     in_stock: bool = True

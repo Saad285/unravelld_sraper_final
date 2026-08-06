@@ -233,8 +233,10 @@ class PlaywrightEngine(BaseBrandScraper):
         self.logger.info("Falling back to DOM parsing")
         
         # DEBUG: Take a screenshot to see if Cloudflare is blocking us
-        screenshot_path = f"d:/StyleScout_Scraper_Repo/output/debug_{self.config.brand_id}.png"
-        html_path = f"d:/StyleScout_Scraper_Repo/output/debug_{self.config.brand_id}.html"
+        import os
+        os.makedirs("output", exist_ok=True)
+        screenshot_path = f"output/debug_{self.config.brand_id}.png"
+        html_path = f"output/debug_{self.config.brand_id}.html"
         await page.screenshot(path=screenshot_path)
         
         html = await page.content()

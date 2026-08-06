@@ -4,14 +4,14 @@ Class A Engine — Shopify Ecosystem (API-Driven)
 Workhorse engine handling ~50/57 brands. Targets the public Shopify
 ``/products.json`` endpoint with async pagination and zero DOM parsing.
 
-Shopify exposes a JSON API at:
-    {base_url}/products.json?limit=250&page=N
-Or per-collection:
-    {base_url}/collections/{handle}/products.json?limit=250&page=N
-
-Every product object includes a ``variants`` array with price,
-compare_at_price, SKU, and option values — giving us complete
-size/colour/markdown data without touching the storefront HTML.
+Implemented enhancements
+------------------------
+Pipeline architecture for robust color extraction and mapping:
+- Case 1: Single color -> Skips variant_ids matching, maps all images.
+- Case 2: Multi-color with variant_ids -> Maps correctly.
+- Case 3: Multi-color without variant_ids -> Flags `color_needs_review`.
+- Case 4: No color option -> Scans title/body for known colors.
+- Case 5/6: Passes raw extracted colors exactly as found to normalizer.
 """
 
 from __future__ import annotations
@@ -19,6 +19,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import random
+import re
 from typing import Any
 
 from curl_cffi import requests
@@ -33,6 +34,8 @@ from stylescout_scraper.core.exceptions import (
     PaginationExhaustedException,
     RateLimitException,
 )
+from stylescout_scraper.core.normalizer import COLOR_MAP, SHADE_HEX
+import matplotlib.colors as mc
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -51,42 +54,37 @@ _DEMO_WOMEN: set[str] = {"women", "woman", "womens", "women's", "ladies", "femal
 _DEMO_MEN: set[str] = {"men", "man", "mens", "men's", "male", "gents"}
 _DEMO_KIDS: set[str] = {"kids", "kid", "children", "child", "boy", "boys", "girl", "girls", "junior", "infant", "baby"}
 
+_DEFAULT_SIZE_ALIASES: frozenset[str] = frozenset({
+    "size", "sizes", "taille", "saiz",
+})
+_DEFAULT_COLOR_ALIASES: frozenset[str] = frozenset({
+    "color", "colour", "colors", "colours", "couleur", "shade", "colorway", "rang",
+})
+
+_TOKEN_SPLIT_RE: re.Pattern[str] = re.compile(r"[\s\-_/]+")
+
+# Build a master list of all known color keywords for the text fallback (Case 4)
+_KNOWN_COLOR_WORDS: set[str] = set(SHADE_HEX.keys())
+for base_color, shades in COLOR_MAP.items():
+    _KNOWN_COLOR_WORDS.add(base_color.lower())
+    for shade in shades:
+        _KNOWN_COLOR_WORDS.add(shade.lower())
+
+# Build a set of XKCD colors for URL suffix extraction
+_XKCD_COLORS: set[str] = {name.replace("xkcd:", "").lower() for name in mc.XKCD_COLORS.keys()}
+
 
 class ShopifyEngine(BaseBrandScraper):
-    """Class A Engine: Shopify Ecosystem (API-Driven)
-
-    Targets sites exposing ``/products.json?limit=250&page=X``.
-    Extracts full catalog via async pagination with zero DOM parsing.
-    Handles ``compare_at_price`` for markdown tracking and all variant data.
-    """
-
-    # ------------------------------------------------------------------
-    # Engine identity
-    # ------------------------------------------------------------------
+    """Class A Engine: Shopify Ecosystem (API-Driven)"""
 
     @property
     def engine_type(self) -> str:  # noqa: D401
         return "shopify"
 
-    # ------------------------------------------------------------------
-    # Public entry-point
-    # ------------------------------------------------------------------
-
     async def scrape(self) -> list[ScrapedProduct]:
-        """Iterate through every configured category (or the global catalog)
-        and return a flat, deduplicated product list.
-
-        Strategy:
-        * If the brand config contains categories with a non-empty
-          ``url_suffix`` (e.g. ``/collections/men``), we scrape each
-          collection separately so that demographic/tag metadata is
-          accurate.
-        * Otherwise we fall back to the root ``/products.json``
-          endpoint, which returns the entire catalog.
-        """
+        """Iterate through every configured category (or the global catalog)"""
         all_products: list[ScrapedProduct] = []
 
-        # Build a shared curl_cffi session with proper headers and Chrome TLS fingerprint
         headers: dict[str, str] = {
             "User-Agent": _USER_AGENT,
             "Accept": "application/json",
@@ -96,66 +94,42 @@ class ShopifyEngine(BaseBrandScraper):
         async with requests.AsyncSession(headers=headers, timeout=timeout, impersonate="chrome110") as session:
             import os
             
-            # Dynamically build a list of valid suffixes from either url_suffix or parsing the full url
             valid_categories = []
             if not os.environ.get("FORCE_GLOBAL_SCRAPE"):
                 for cat in (self.config.categories or []):
                     suffix = getattr(cat, "url_suffix", "")
                     if not suffix and getattr(cat, "url", ""):
-                        # Extract suffix from full URL by removing the base URL
                         full_url = cat.url
                         base = self.config.base_url.rstrip('/')
                         if full_url.startswith(base):
                             suffix = full_url[len(base):]
                     
                     if suffix:
+                        # Case 5 enhancement: Exclude URL suffixes
+                        exclude = self.config.exclude_url_suffixes or []
+                        if any(suffix.startswith(excl) for excl in exclude):
+                            self.logger.info("Skipping excluded collection: %s", suffix)
+                            continue
+
                         cat.url_suffix = suffix
                         valid_categories.append(cat)
 
             if valid_categories:
-                # Scrape each collection separately
                 for category in valid_categories:
-                    base_endpoint = (
-                        f"{self.config.base_url.rstrip('/')}"
-                        f"{category.url_suffix}/products.json"
-                    )
-                    self.logger.info(
-                        "Scraping collection: %s (%s)",
-                        category.url_suffix,
-                        ", ".join(category.tags) if category.tags else "no tags",
-                    )
+                    base_endpoint = f"{self.config.base_url.rstrip('/')}{category.url_suffix}/products.json"
+                    self.logger.info("Scraping collection: %s", category.url_suffix)
                     products = await self._fetch_all_pages(session, base_endpoint, category)
                     all_products.extend(products)
             else:
-                # No collection segmentation — scrape the global catalog
                 base_endpoint = f"{self.config.base_url.rstrip('/')}/products.json"
                 self.logger.info("Scraping global catalog: %s", base_endpoint)
-
-                # Do NOT use a fallback category for global endpoints to avoid mislabeling everything.
-                # Products will only get demographics if their tags explicitly contain them.
                 products = await self._fetch_all_pages(session, base_endpoint, None)
                 all_products.extend(products)
 
-        self.logger.info(
-            "Finished %s — total products scraped: %d",
-            self.config.brand_name,
-            len(all_products),
-        )
+        self.logger.info("Finished %s — total products scraped: %d", self.config.brand_name, len(all_products))
         return all_products
 
-    # ------------------------------------------------------------------
-    # Pagination
-    # ------------------------------------------------------------------
-
-    async def _fetch_all_pages(
-        self,
-        session: requests.AsyncSession,
-        base_endpoint: str,
-        category: CategoryConfig | None,
-    ) -> list[ScrapedProduct]:
-        """Paginate through ``base_endpoint`` until the API returns an empty
-        products array or we hit ``max_pages``."""
-
+    async def _fetch_all_pages(self, session: requests.AsyncSession, base_endpoint: str, category: CategoryConfig | None) -> list[ScrapedProduct]:
         products: list[ScrapedProduct] = []
         page_size: int = self.config.pagination.page_size or 250
         max_pages: int = self.config.pagination.max_pages or 50
@@ -175,24 +149,20 @@ class ShopifyEngine(BaseBrandScraper):
                 except RateLimitException as exc:
                     if retries < max_retries:
                         wait_time = exc.retry_after
-                        self.logger.warning("Rate limit hit for %s on page %d. Retrying in %.1fs...", self.config.brand_id, page_num, wait_time)
+                        self.logger.warning("Rate limit hit. Retrying in %.1fs...", wait_time)
                         await asyncio.sleep(wait_time)
                         retries += 1
                     else:
-                        self.logger.error("Max retries exceeded for rate limit on %s.", self.config.brand_id)
                         raise
                 except PaginationExhaustedException:
-                    self.logger.info("Pagination exhausted at page %d", page_num)
                     break
-            
+
             if not data and not success:
                 break
 
             raw_products: list[dict[str, Any]] = data.get("products", [])
 
             if not raw_products:
-                # Empty page signals end of catalog
-                self.logger.info("Empty page %d — stopping pagination", page_num)
                 break
 
             page_items: list[ScrapedProduct] = []
@@ -201,89 +171,46 @@ class ShopifyEngine(BaseBrandScraper):
                     parsed = self._parse_product(product_data, category)
                     page_items.append(parsed)
                 except Exception as exc:  # noqa: BLE001
-                    # Log and skip malformed products instead of aborting
-                    self.logger.warning(
-                        "Skipping product id=%s: %s",
-                        product_data.get("id", "?"),
-                        exc,
-                    )
+                    self.logger.warning("Skipping product id=%s: %s", product_data.get("id", "?"), exc)
 
             products.extend(page_items)
-            self.logger.info(
-                "Page %d: +%d products (total: %d)",
-                page_num,
-                len(page_items),
-                len(products),
-            )
+            self.logger.info("Page %d: +%d products", page_num, len(page_items))
 
-            # Respect rate limiting between pages with random human-like jitter
             if self.config.rate_limit_seconds and page_num < max_pages:
-                jitter = random.uniform(1.5, 3.5)
-                await asyncio.sleep(self.config.rate_limit_seconds + jitter)
+                await asyncio.sleep(self.config.rate_limit_seconds + random.uniform(1.5, 3.5))
 
         return products
 
-    # ------------------------------------------------------------------
-    # Single-page fetch
-    # ------------------------------------------------------------------
-
     async def _fetch_page(self, session: requests.AsyncSession, url: str) -> dict[str, Any]:
-        """Fetch a single JSON page.  Raises domain-specific exceptions on
-        HTTP errors so the caller can decide how to proceed."""
-
         try:
             resp = await session.get(url)
             if resp.status_code == 429:
                 retry_after = resp.headers.get("Retry-After", "60")
-                raise RateLimitException(
-                    brand_id=self.config.brand_id,
-                    status_code=429,
-                    retry_after=float(retry_after) if retry_after.isdigit() else 60.0
-                )
-
+                raise RateLimitException(self.config.brand_id, 429, float(retry_after) if retry_after.isdigit() else 60.0)
             if resp.status_code == 404:
-                # Some Shopify stores return 404 when page > last page
-                raise PaginationExhaustedException(
-                    f"404 on {url} — treating as end of catalog"
-                )
-
+                raise PaginationExhaustedException(f"404 on {url}")
             if resp.status_code != 200:
-                body_preview = resp.text[:300]
-                raise BrandScraperException(
-                    f"HTTP {resp.status_code} on {url}: {body_preview}"
-                )
-
+                raise BrandScraperException(f"HTTP {resp.status_code} on {url}: {resp.text[:300]}")
             return resp.json()
-
         except Exception as exc:
-            raise BrandScraperException(
-                f"Network error fetching {url}: {exc}"
-            ) from exc
+            raise BrandScraperException(f"Network error fetching {url}: {exc}") from exc
 
-    # ------------------------------------------------------------------
-    # Product parsing
-    # ------------------------------------------------------------------
+    def _parse_product(self, product_data: dict[str, Any], category: CategoryConfig | None) -> ScrapedProduct:
+        # Identity
+        shopify_product_id: str = str(product_data.get("id", "") or "")
+        handle: str = product_data.get("handle", "") or ""
+        vendor: str = product_data.get("vendor", "") or ""
+        product_type_str: str = product_data.get("product_type", "") or ""
 
-    def _parse_product(
-        self,
-        product_data: dict[str, Any],
-        category: CategoryConfig | None,
-    ) -> ScrapedProduct:
-        """Transform a single Shopify product JSON object into a
-        :class:`ScrapedProduct` via ``self._normalize()``."""
-
-        # --- Basic fields ---
-        title: str = product_data.get("title", "")
-        handle: str = product_data.get("handle", "")
-        product_id: int | str = product_data.get("id", "")
-        vendor: str = product_data.get("vendor", "")
-        product_type: str = product_data.get("product_type", "")
+        # Basic fields
+        title: str = product_data.get("title", "") or ""
+        description: str = self._clean_body_html(product_data.get("body_html", ""))
+        
         tags: list[str] = product_data.get("tags", [])
-        # Tags may come as a comma-separated string in some Shopify versions
         if isinstance(tags, str):
             tags = [t.strip() for t in tags.split(",") if t.strip()]
 
-        # --- Variants → price, compare_at_price, SKU ---
+        # Variants & SKUs
         variants: list[dict[str, Any]] = product_data.get("variants", [])
         first_variant: dict[str, Any] = variants[0] if variants else {}
 
@@ -291,46 +218,91 @@ class ShopifyEngine(BaseBrandScraper):
         raw_compare: str = str(first_variant.get("compare_at_price", "") or "")
         raw_sku: str = str(first_variant.get("sku", "") or "")
 
-        # compare_at_price is the original/strike-through price
-        # Only treat it as the original if it differs from the current price
+        all_skus: list[str] = []
+        seen_skus: set[str] = set()
+        for v in variants:
+            sku = str(v.get("sku", "") or "").strip()
+            if sku and sku not in seen_skus:
+                seen_skus.add(sku)
+                all_skus.append(sku)
+
         current_price_val = safe_float(raw_price)
         compare_price_val = safe_float(raw_compare)
+        raw_original_price = raw_compare if compare_price_val and compare_price_val != current_price_val else ""
 
-        if compare_price_val and compare_price_val != current_price_val:
-            raw_original_price = raw_compare
-        else:
-            raw_original_price = ""
-
-        # --- Images ---
+        # Images
         images_data: list[dict[str, Any]] = product_data.get("images", [])
-        image_urls: list[str] = [
-            img.get("src", "") for img in images_data if img.get("src")
-        ]
+        image_urls: list[str] = [img.get("src", "") for img in images_data if img.get("src")]
 
-        # --- Sizes & Colours ---
-        sizes, available_sizes, colors = self._extract_sizes_and_colors(product_data)
+        # Sizes
+        sizes, available_sizes, size_opt_pos = self._extract_sizes(product_data)
 
-        # --- Product URL ---
+        # ---------------------------------------------------------
+        # COLOR PIPELINE (Handles Cases 1 through 6)
+        # ---------------------------------------------------------
+        
+        color_extraction_method = ""
+        color_needs_review = False
+        
+        # Step 1: Extract from options/variants (Cases 1 & 2)
+        colors, color_opt_pos = self._extract_colors_from_options(product_data)
+        
+        if colors:
+            color_extraction_method = "option_text"
+        else:
+            # Step 2: URL Suffix Fallback using XKCD colors
+            url_color = None
+            if handle:
+                handle_parts = handle.split("-")
+                if len(handle_parts) > 1:
+                    last_word = handle_parts[-1].lower()
+                    if last_word in _XKCD_COLORS:
+                        url_color = last_word.title()
+            
+            if url_color:
+                colors = [url_color]
+                color_extraction_method = "url_suffix"
+            else:
+                # Step 3: Fallback to text scanning (Case 4)
+                # Include the handle (with hyphens replaced by spaces) to catch colors from the URL
+                text_to_scan = f"{title} {description} {handle.replace('-', ' ')}"
+                colors = self._extract_color_from_text(text_to_scan)
+                if colors:
+                    color_extraction_method = "title_fallback"
+                
+        # Step 3 & 4: Image Mapping
+        color_images = {}
+        if len(colors) == 1:
+            # Case 1: Single color. All images belong to it.
+            color_images[colors[0]] = image_urls
+        elif len(colors) > 1:
+            # Case 2 & 3: Multiple colors.
+            color_images, has_mapped_any = self._map_images_to_colors(images_data, variants, color_opt_pos)
+            
+            if not has_mapped_any:
+                # Case 3: Multiple colors, but no images had variant_ids to map them.
+                # Dump to untagged, and flag for review.
+                color_images = {"_untagged": image_urls}
+                color_needs_review = True
+        else:
+            # No colors found anywhere.
+            color_images = {"_untagged": image_urls}
+
+        # Step 5: Derive color family (handled downstream via _normalize)
+        # Step 6: Log method (saved on ScrapedProduct below)
+        
+        # ---------------------------------------------------------
+
         product_url = self._build_product_url(f"/products/{handle}")
-
-        # --- Description ---
-        description: str = self._clean_body_html(product_data.get("body_html", ""))
-
-        # --- In-Stock Status ---
-        in_stock: bool = True
-        if variants:
-            in_stock = any(v.get("available", False) for v in variants)
-
-        # --- Demographic ---
+        in_stock: bool = any(v.get("available", False) for v in variants) if variants else True
         demographic = self._determine_demographic(product_data, category)
 
-        # --- Category tags ---
         category_tags: list[str] = []
         if category and category.tags:
             category_tags = list(category.tags)
-        if product_type:
-            category_tags.append(product_type)
-        # Deduplicate while preserving order
+        if product_type_str:
+            category_tags.append(product_type_str)
+            
         seen: set[str] = set()
         deduped_tags: list[str] = []
         for tag in category_tags:
@@ -340,7 +312,7 @@ class ShopifyEngine(BaseBrandScraper):
                 deduped_tags.append(tag)
         category_tags = deduped_tags
 
-        return self._normalize(
+        product = self._normalize(
             raw_brand_id=self.config.brand_id,
             raw_title=title,
             raw_current_price=raw_price,
@@ -357,112 +329,144 @@ class ShopifyEngine(BaseBrandScraper):
             in_stock=in_stock,
         )
 
-    # ------------------------------------------------------------------
-    # Size / Colour extraction
-    # ------------------------------------------------------------------
+        # Attach extended fields
+        product.shopify_product_id = shopify_product_id
+        product.handle = handle
+        product.vendor = vendor
+        product.product_type = product_type_str
+        product.all_skus = all_skus
+        product.color_images = color_images
+        product.color_needs_review = color_needs_review
+        product.color_extraction_method = color_extraction_method
 
-    def _extract_sizes_and_colors(
-        self,
-        product_data: dict[str, Any],
-    ) -> tuple[list[str], list[str], list[str]]:
-        """Extract all sizes, available sizes, and colours from Shopify variants.
+        return product
 
-        Returns:
-            (all_sizes, available_sizes, colors)
-            - all_sizes      : every size option on the product
-            - available_sizes: only sizes where at least one variant is in stock
-            - colors         : all colour options
-        """
+    def _extract_sizes(self, product_data: dict[str, Any]) -> tuple[list[str], list[str], int | None]:
         sizes: list[str] = []
-        colors: list[str] = []
+        
+        config_aliases: dict[str, list[str]] = self.config.option_aliases or {}
+        size_aliases: frozenset[str] = _DEFAULT_SIZE_ALIASES | frozenset(
+            a.strip().lower() for a in config_aliases.get("size", []) if a.strip()
+        )
 
         options: list[dict[str, Any]] = product_data.get("options", [])
-        size_option_position: int | None = None  # which option position is "size"
+        size_option_position: int | None = None
 
         if options:
             for opt in options:
                 opt_name: str = (opt.get("name") or "").strip().lower()
-                opt_values: list[str] = opt.get("values", [])
-                clean_values = [
-                    v for v in opt_values
-                    if v and v.lower() != "default title"
-                ]
+                if opt_name in size_aliases:
+                    sizes = [v for v in opt.get("values", []) if v and v.lower() != "default title"]
+                    size_option_position = opt.get("position")
+                    break
 
-                if opt_name in {"size", "sizes", "taille"}:
-                    sizes = clean_values
-                    size_option_position = opt.get("position")  # 1-indexed
-                elif opt_name in {"color", "colour", "colors", "colours", "couleur"}:
-                    colors = clean_values
+        # Blind fallback removed to prevent non-size options (like Fabric or Color) from leaking into sizes
 
-        # Fallback: derive from variant option fields when options are missing
-        if not sizes and not colors:
-            variants: list[dict[str, Any]] = product_data.get("variants", [])
-            seen_sizes: set[str] = set()
-            seen_colors: set[str] = set()
-
-            for variant in variants:
-                opt1: str = str(variant.get("option1", "") or "").strip()
-                opt2: str = str(variant.get("option2", "") or "").strip()
-
-                if opt1 and opt1.lower() != "default title":
-                    if opt1 not in seen_sizes:
-                        seen_sizes.add(opt1)
-                        sizes.append(opt1)
-                if opt2 and opt2.lower() != "default title":
-                    if opt2 not in seen_colors:
-                        seen_colors.add(opt2)
-                        colors.append(opt2)
-
-        # --- Compute available_sizes from variant stock ---
-        # A size is "available" if ANY variant with that size has available=True
-        variants: list[dict[str, Any]] = product_data.get("variants", [])
         available_size_set: set[str] = set()
-
-        for variant in variants:
+        for variant in product_data.get("variants", []):
             if not variant.get("available", False):
-                continue  # this variant is out of stock — skip
-
-            # Determine which option slot holds the size value
+                continue
+            
+            size_val = ""
             if size_option_position == 1:
                 size_val = str(variant.get("option1", "") or "").strip()
             elif size_option_position == 2:
                 size_val = str(variant.get("option2", "") or "").strip()
             elif size_option_position == 3:
                 size_val = str(variant.get("option3", "") or "").strip()
-            else:
-                # fallback: option2 is usually size when no explicit position
-                size_val = str(variant.get("option2", "") or "").strip()
-                if not size_val:
-                    size_val = str(variant.get("option1", "") or "").strip()
+            # Blind fallback removed
 
             if size_val and size_val.lower() != "default title":
                 available_size_set.add(size_val)
 
-        # Preserve original order from sizes list
         available_sizes = [s for s in sizes if s in available_size_set]
-        # Add any available sizes not in the original list (edge case)
         for s in available_size_set:
             if s not in available_sizes:
                 available_sizes.append(s)
 
-        return sizes, available_sizes, colors
+        return sizes, available_sizes, size_option_position
 
-    # ------------------------------------------------------------------
-    # Demographic inference
-    # ------------------------------------------------------------------
+    def _extract_colors_from_options(self, product_data: dict[str, Any]) -> tuple[list[str], int | None]:
+        colors: list[str] = []
+        color_option_position: int | None = None
+        
+        config_aliases: dict[str, list[str]] = self.config.option_aliases or {}
+        color_aliases: frozenset[str] = _DEFAULT_COLOR_ALIASES | frozenset(
+            a.strip().lower() for a in config_aliases.get("color", []) if a.strip()
+        )
 
-    def _determine_demographic(
-        self,
-        product_data: dict[str, Any],
-        category: CategoryConfig | None,
-    ) -> str:
-        """Infer the target demographic for a product.
+        options: list[dict[str, Any]] = product_data.get("options", [])
 
-        Priority:
-        1. Keywords in ``product_type`` and ``tags`` (to override brand misclassifications).
-        2. Explicit ``category.demographic`` from config.
-        3. Empty string (unclassified).
-        """
+        if options:
+            for opt in options:
+                opt_name: str = (opt.get("name") or "").strip().lower()
+                if opt_name in color_aliases:
+                    colors = [v for v in opt.get("values", []) if v and v.lower() != "default title"]
+                    color_option_position = opt.get("position")
+                    break
+
+        return colors, color_option_position
+
+    def _extract_color_from_text(self, text: str) -> list[str]:
+        """Case 4: Scan text for known color words as fallback."""
+        text_lower = text.lower()
+        found_colors = []
+        for word in _KNOWN_COLOR_WORDS:
+            # Word boundary regex to ensure we don't match "red" inside "shared"
+            if re.search(rf"\b{re.escape(word)}\b", text_lower):
+                found_colors.append(word.title())
+        
+        # Deduplicate, keep longest matches if they overlap (e.g. "sky blue" vs "blue")
+        # Simplistic approach: just return all unique words found. The normalizer will handle families.
+        return list(set(found_colors))
+
+    def _map_images_to_colors(self, images_data: list[dict[str, Any]], variants: list[dict[str, Any]], color_option_position: int | None) -> tuple[dict[str, list[str]], bool]:
+        """Map images to colors using variant_ids. Returns (color_images_dict, has_mapped_any_flag)."""
+        if color_option_position is None:
+            return {}, False
+
+        opt_key = f"option{color_option_position}"
+        variant_color_map: dict[int, str] = {}
+        
+        for variant in variants:
+            vid = variant.get("id")
+            color_val = str(variant.get(opt_key, "") or "").strip()
+            if vid is not None and color_val and color_val.lower() != "default title":
+                variant_color_map[int(vid)] = color_val
+
+        if not variant_color_map:
+            return {}, False
+
+        color_images: dict[str, list[str]] = {}
+        has_mapped_any = False
+
+        for img in images_data:
+            src = img.get("src", "")
+            if not src:
+                continue
+
+            img_variant_ids: list[Any] = img.get("variant_ids") or []
+            
+            if not img_variant_ids:
+                color_images.setdefault("_untagged", []).append(src)
+                continue
+
+            img_colors: set[str] = set()
+            for vid in img_variant_ids:
+                color = variant_color_map.get(int(vid))
+                if color:
+                    img_colors.add(color)
+
+            if img_colors:
+                has_mapped_any = True
+                for color in img_colors:
+                    color_images.setdefault(color, []).append(src)
+            else:
+                color_images.setdefault("_untagged", []).append(src)
+
+        return color_images, has_mapped_any
+
+    def _determine_demographic(self, product_data: dict[str, Any], category: CategoryConfig | None) -> str:
         product_type: str = (product_data.get("product_type") or "").lower()
         tags_raw = product_data.get("tags", [])
         if isinstance(tags_raw, str):
@@ -471,9 +475,10 @@ class ShopifyEngine(BaseBrandScraper):
 
         searchable: list[str] = [product_type] + tags_lower
 
-        # 1) Keyword scan across product_type + tags (strongest signal)
         for token in searchable:
-            words = set(token.split())
+            words = set(_TOKEN_SPLIT_RE.split(token))
+            words.discard("")
+            
             if words & _DEMO_WOMEN:
                 return "Women"
             if words & _DEMO_MEN:
@@ -481,21 +486,18 @@ class ShopifyEngine(BaseBrandScraper):
             if words & _DEMO_KIDS:
                 return "Kids"
 
-        # 2) Category-level override (fallback if product has no specific tags)
         if category and category.demographic:
             return category.demographic
 
-        # 3) Unknown
-        return ""
+        # Tiebreaker using demographic_priority
+        priority = self.config.demographic_priority
+        if priority:
+            return priority[0]
 
-    # ------------------------------------------------------------------
-    # Optional: body_html cleaner (for future enrichment / description)
-    # ------------------------------------------------------------------
+        return ""
 
     @staticmethod
     def _clean_body_html(body_html: str) -> str:
-        """Strip HTML tags from a Shopify ``body_html`` field, returning
-        plain text.  Useful for search indexing or description enrichment."""
         if not body_html:
             return ""
         soup = BeautifulSoup(body_html, "html.parser")

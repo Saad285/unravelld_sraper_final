@@ -25,8 +25,8 @@ CREATE TABLE IF NOT EXISTS stylescout_products (
     ml_gender        VARCHAR(50),
     ml_category      VARCHAR(50),
     ml_structure     VARCHAR(50),
-    ml_color_family  VARCHAR(50),
-    ml_dominant_hex  VARCHAR(7),
+    ml_color_family  VARCHAR(255),
+    ml_dominant_hex  VARCHAR(255),
 
     -- Vector embeddings (filled by embedding pipeline)
     -- Uncomment these only after pgvector is confirmed enabled:

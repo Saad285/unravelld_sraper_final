@@ -5,32 +5,21 @@
   "base_url": "https://hopscotch.pk",
   "enabled": true,
   "rate_limit_seconds": 3.0,
+  "currency": "PKR",
   "pagination": {
     "max_pages": 20,
     "page_size": 250
   },
+  "option_aliases": {
+    "color": ["color", "colour", "colors", "colours", "couleur", "shade", "colorway", "rang"],
+    "size": ["size", "sizes", "taille", "saiz"]
+  },
+  "exclude_url_suffixes": ["/collections/sale", "/collections/all", "/collections/new-arrivals"],
+  "demographic_priority": ["Kids", "Boys", "Girls"],
   "categories": [
-    {
-      "url": "https://hopscotch.pk/collections/boys",
-      "demographic": "Kids",
-      "tags": [
-        "boys"
-      ]
-    },
-    {
-      "url": "https://hopscotch.pk/collections/girls",
-      "demographic": "Kids",
-      "tags": [
-        "girls"
-      ]
-    },
-    {
-      "url": "https://hopscotch.pk/collections/infants",
-      "demographic": "Kids",
-      "tags": [
-        "infants"
-      ]
-    }
+    { "url": "https://hopscotch.pk/collections/boys", "demographic": "Boys", "tags": ["boys"] },
+    { "url": "https://hopscotch.pk/collections/girls", "demographic": "Girls", "tags": ["girls"] },
+    { "url": "https://hopscotch.pk/collections/infants", "demographic": "Kids", "tags": ["infants"] }
   ],
   "selectors": {
     "product_card": ".product-tile, .t4s-product, .plp-tile, .grid__item, .product-item, .product-card, .product, .item",
@@ -44,11 +33,7 @@
     "scroll_count": 10,
     "scroll_delay_ms": 1000,
     "wait_for_selector": ".product-card, .product-item",
-    "intercept_patterns": [
-      "products",
-      "search",
-      "catalog"
-    ]
+    "intercept_patterns": ["products", "search", "catalog"]
   },
   "extra": {}
 }

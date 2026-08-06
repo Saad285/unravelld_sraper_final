@@ -273,8 +273,16 @@ class StaticEngine(BaseBrandScraper):
 
         selectors = self.config.selectors
 
+        def _extract_text(sel: Selector, css_sel: str) -> str:
+            if "::" in css_sel:
+                return (sel.css(css_sel).get() or "").strip()
+            elements = sel.css(css_sel)
+            if not elements:
+                return ""
+            return "".join(elements[0].css("::text").getall()).strip()
+
         # --- Title ---
-        raw_title: str = (card.css(selectors.title).get() or "").strip()
+        raw_title: str = _extract_text(card, selectors.title)
         if not raw_title:
             self.logger.debug("Card missing title — skipping")
             return None
@@ -288,12 +296,10 @@ class StaticEngine(BaseBrandScraper):
         product_url = self._build_product_url(raw_link)
 
         # --- Prices ---
-        raw_current_price: str = (card.css(selectors.price).get() or "").strip()
+        raw_current_price: str = _extract_text(card, selectors.price)
         raw_original_price: str = ""
         if selectors.original_price:
-            raw_original_price = (
-                card.css(selectors.original_price).get() or ""
-            ).strip()
+            raw_original_price = _extract_text(card, selectors.original_price)
 
         # --- Image ---
         image_urls: list[str] = []
@@ -329,7 +335,7 @@ class StaticEngine(BaseBrandScraper):
                 in_stock = False
 
         return self._normalize(
-            raw_brand_id="",  # Static pages rarely expose product IDs on listing cards
+            raw_brand_id=self.config.brand_id,
             raw_title=raw_title,
             raw_current_price=raw_current_price,
             raw_original_price=raw_original_price,

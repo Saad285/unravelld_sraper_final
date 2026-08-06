@@ -83,11 +83,22 @@ class BrandConfig:
     base_url: str = ""
     enabled: bool = True
     rate_limit_seconds: float = 1.0
+    currency: str = "PKR"
     categories: list[CategoryConfig] = field(default_factory=list)
     pagination: PaginationConfig = field(default_factory=PaginationConfig)
     selectors: SelectorsConfig = field(default_factory=SelectorsConfig)
     playwright_options: PlaywrightOptions = field(default_factory=PlaywrightOptions)
     extra: dict[str, Any] = field(default_factory=dict)
+
+    # --- Shopify engine extended config (read from brand JSON) ---
+    # option_aliases: per-brand synonyms for color/size option names (Point 1).
+    # e.g. {"color": ["shade", "rang"], "size": ["saiz"]}
+    option_aliases: dict[str, list[str]] = field(default_factory=dict)
+    # exclude_url_suffixes: collection URL suffixes to never scrape (Point 5).
+    exclude_url_suffixes: list[str] = field(default_factory=list)
+    # demographic_priority: ordered demographic preference for this brand (used
+    # by the demographic inference logic as a tiebreaker).
+    demographic_priority: list[str] = field(default_factory=list)
 
 
 # ------------------------------------------------------------------ #

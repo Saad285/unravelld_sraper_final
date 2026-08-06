@@ -1,32 +1,33 @@
 {
   "brand_id": "khaadi",
   "brand_name": "Khaadi",
-  "engine_type": "playwright",
-  "base_url": "https://www.khaadi.com/pk",
+  "engine_type": "static",
+  "base_url": "https://pk.khaadi.com",
   "enabled": true,
-  "rate_limit_seconds": 2.0,
+  "rate_limit_seconds": 0.5,
   "pagination": {
-    "max_pages": 20,
-    "page_size": 250
+    "max_pages": 1,
+    "page_size": 1000
   },
+  "option_aliases": {
+    "color": ["color", "colour", "colors", "colours", "couleur", "shade", "colorway", "rang"],
+    "size": ["size", "sizes", "taille", "saiz"]
+  },
+  "exclude_url_suffixes": ["/collections/sale", "/collections/all", "/collections/new-arrivals"],
   "categories": [
     {
-      "url": "https://www.khaadi.com/pk/ready-to-wear",
+      "url": "https://pk.khaadi.com/ready-to-wear/?sz=1000",
       "demographic": "Women"
     },
     {
-      "url": "https://www.khaadi.com/pk/unstitched",
-      "demographic": "Women"
-    },
-    {
-      "url": "https://www.khaadi.com/pk/western",
+      "url": "https://pk.khaadi.com/fabrics/?sz=1000",
       "demographic": "Women"
     }
   ],
   "selectors": {
-    "product_card": ".product-tile, .t4s-product, .plp-tile, .grid__item, .product-item, .product-card, .product, .item",
-    "title": "h2, h3, .product-title, .card__heading, .t4s-product-title, .title, .pdp-link, .link",
-    "price": ".price, .product-price, .money, .t4s-product-price, .current-price, .cc-price",
+    "product_card": ".product-tile, .product-item, .item",
+    "title": "h2, h3, .product-title, .title, .pdp-link, .link",
+    "price": ".price, .product-price, .money, .current-price, .cc-price",
     "original_price": ".price-standard, .compare-at-price, .old-price",
     "image": "img::attr(src), img::attr(data-src), img::attr(data-original)",
     "link": "a::attr(href)"
