@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>unravelld. - Authentication</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&family=Outfit:wght@600&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap');
+
+    :root {
+      --bg-color: #050505;
+      --glass-bg: linear-gradient(135deg, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0.01) 100%);
+      --glass-border: 1px solid rgba(255,255,255,0.08);
+      --glass-border-top: 1px solid rgba(255,255,255,0.15);
+      --glass-border-left: 1px solid rgba(255,255,255,0.12);
+      --glass-shadow: 0 40px 80px rgba(0,0,0,0.8), inset 0 1px 0 rgba(255,255,255,0.1), inset 0 0 40px rgba(255,255,255,0.02);
+      --text-muted: rgba(255,255,255,0.5);
+      --border-color: rgba(255,255,255,0.08);
+      --accent: #00d2ff;
+      --input-bg: rgba(255,255,255,0.04);
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: var(--bg-color);
+      color: #ffffff;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Video Background */
+    .video-bg-container {
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      z-index: 0;
+      overflow: hidden;
+      background: #050505;
+    }
+    .video-bg-container video {
+      position: absolute;
+      top: 50%; left: 50%;
+      min-width: 100%; min-height: 100%;
+      width: auto; height: auto;
+      transform: translate(-50%, -50%) scale(1.05);
+      object-fit: cover;
+      opacity: 0;
+      transition: opacity 1.5s ease;
+    }
+    .video-bg-container video.active {
+      opacity: 1;
+    }
+    .video-bg-overlay {
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(5, 5, 5, 0.45);
+      z-index: 1;
+    }
+
+    /* Particles */
+    #particles {
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    /* Main Container */
+    .main-wrapper {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      max-width: 460px;
+      padding: 0 1.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 2rem;
+    }
+
+    /* Logo & Header */
+    .logo-container {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      justify-content: center;
+    }
+    
+    .logo {
+      font-family: 'Outfit', sans-serif;
+      font-weight: 600;
+      font-size: 1.5rem;
+      letter-spacing: -0.02em;
+    }
+    
+    .logo span {
+      color: var(--accent);
+    }
+    
+    .beta-badge {
+      font-size: 0.65rem;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      padding: 0.2rem 0.5rem;
+      border-radius: 4px;
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.1);
+      color: rgba(255,255,255,0.8);
+    }
+
+    /* Views Container */
+    .views-container {
+      position: relative;
+      width: 100%;
+    }
+
+    .view {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      visibility: hidden;
+      opacity: 0;
+      transform: translateY(20px);
+      transition: all 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+      pointer-events: none;
+    }
+
+    .view.active {
+      position: relative;
+      visibility: visible;
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+
+    /* View Header */
+    .view-header {
+      text-align: center;
+      margin-bottom: 2rem;
+    }
+    
+    .view-title {
+      font-size: 3rem;
+      font-weight: 500;
+      letter-spacing: -0.02em;
+      margin-bottom: 0.5rem;
+      line-height: 1.1;
+    }
+    
+    .view-subtitle {
+      font-family: 'Instrument Serif', serif;
+      font-style: italic;
+      font-size: 1.3rem;
+      color: var(--text-muted);
+    }
+
+    /* Glass Card */
+    .glass-card {
+      background: linear-gradient(160deg, rgba(20,20,20,0.75) 0%, rgba(10,10,10,0.85) 100%);
+      backdrop-filter: blur(80px) saturate(150%);
+      -webkit-backdrop-filter: blur(80px) saturate(150%);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-top: 1px solid rgba(255,255,255,0.15);
+      border-left: 1px solid rgba(255,255,255,0.1);
+      box-shadow:
+        0 50px 100px rgba(0,0,0,0.7),
+        0 25px 50px rgba(0,0,0,0.5),
+        inset 0 1px 0 rgba(255,255,255,0.08),
+        inset 0 0 80px rgba(255,255,255,0.01);
+      border-radius: 28px;
+      padding: 2.8rem 2.5rem;
+      width: 100%;
+    }
+
+    .form-group {
+      position: relative;
+      margin-bottom: 1.25rem;
+    }
+    
+    .stagger-1 { transition-delay: 50ms; }
+    .stagger-2 { transition-delay: 100ms; }
+    .stagger-3 { transition-delay: 150ms; }
+    .stagger-4 { transition-delay: 200ms; }
+    .stagger-5 { transition-delay: 250ms; }
+
+    .field-label {
+      display: block;
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: rgba(255,255,255,0.55);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-bottom: 0.5rem;
+      padding-left: 1.4rem;
+    }
+
+    .input-control {
+      width: 100%;
+      height: 54px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 100px;
+      padding: 0 1.5rem;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 0.95rem;
+      font-weight: 400;
+      color: #fff;
+      outline: none;
+      transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+      box-shadow: inset 0 2px 6px rgba(0,0,0,0.25);
+      letter-spacing: 0.01em;
+    }
+
+    .input-control::placeholder {
+      color: rgba(255,255,255,0.25);
+      font-weight: 400;
+    }
+
+    .input-control:focus {
+      border-color: rgba(255,255,255,0.25);
+      background: rgba(255,255,255,0.06);
+      box-shadow: 
+        inset 0 2px 4px rgba(0,0,0,0.15),
+        0 0 0 3px rgba(255,255,255,0.04);
+    }
+
+    .pwd-toggle {
+      position: absolute;
+      right: 1.2rem;
+      bottom: 17px;
+      background: none;
+      border: none;
+      color: rgba(255,255,255,0.4);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.5rem;
+      transition: color 0.3s ease;
+    }
+    
+    .pwd-toggle:hover {
+      color: #fff;
+    }
+
+    /* Options Row */
+    .options-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: -0.25rem;
+      margin-bottom: 1.5rem;
+      font-size: 0.875rem;
+    }
+
+    .checkbox-wrap {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      cursor: pointer;
+      color: var(--text-muted);
+    }
+    
+    .checkbox-wrap input {
+      display: none;
+    }
+    
+    .custom-checkbox {
+      width: 18px;
+      height: 18px;
+      border: 1px solid var(--border-color);
+      border-radius: 4px;
+      background: rgba(255,255,255,0.05);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s ease;
+    }
+    
+    .custom-checkbox svg {
+      width: 10px;
+      height: 10px;
+      fill: none;
+      stroke: var(--accent);
+      stroke-width: 3;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-dasharray: 12;
+      stroke-dashoffset: 12;
+      transition: stroke-dashoffset 0.3s ease;
+    }
+
+    .checkbox-wrap input:checked + .custom-checkbox {
+      border-color: rgba(0, 210, 255, 0.5);
+      background: rgba(0, 210, 255, 0.1);
+    }
+
+    .checkbox-wrap input:checked + .custom-checkbox svg {
+      stroke-dashoffset: 0;
+    }
+
+    .text-link {
+      color: rgba(255,255,255,0.8);
+      text-decoration: none;
+      transition: color 0.2s;
+    }
+    
+    .text-link:hover {
+      color: #fff;
+      text-decoration: underline;
+    }
+
+    /* Primary Button */
+    .btn-primary {
+      width: 100%;
+      height: 54px;
+      background: linear-gradient(135deg, #ffffff 0%, #e8e8e8 100%);
+      color: #0a0a0a;
+      border: none;
+      border-radius: 100px;
+      font-family: inherit;
+      font-size: 0.95rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.8);
+    }
+    
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 30px rgba(0,0,0,0.4), 0 0 40px rgba(255,255,255,0.1), inset 0 1px 0 rgba(255,255,255,0.9);
+    }
+    
+    .btn-primary:active {
+      transform: translateY(0);
+    }
+    
+    .btn-primary .btn-text {
+      position: relative;
+      z-index: 1;
+      transition: opacity 0.2s;
+    }
+    
+    .btn-primary.loading .btn-text {
+      opacity: 0;
+    }
+    
+    .loader {
+      position: absolute;
+      width: 20px;
+      height: 20px;
+      border: 2px solid rgba(0,0,0,0.15);
+      border-top-color: #0a0a0a;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      opacity: 0;
+    }
+    
+    .btn-primary.loading .loader {
+      opacity: 1;
+    }
+    
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Divider */
+    .divider {
+      display: flex;
+      align-items: center;
+      margin: 1.5rem 0;
+      color: var(--text-muted);
+      font-size: 0.875rem;
+    }
+    
+    .divider::before, .divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border-color);
+    }
+    
+    .divider span {
+      padding: 0 1rem;
+    }
+
+    /* Social Buttons */
+    .social-row {
+      display: flex;
+      gap: 1rem;
+    }
+    
+    .btn-social {
+      flex: 1;
+      height: 50px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 100px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.6rem;
+      color: rgba(255,255,255,0.85);
+      font-family: inherit;
+      font-size: 0.9rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.04);
+    }
+    
+    .btn-social:hover {
+      background: rgba(255,255,255,0.08);
+      border-color: rgba(255,255,255,0.18);
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+    }
+    
+    .btn-social svg {
+      width: 20px;
+      height: 20px;
+    }
+
+    /* Bottom Text */
+    .bottom-text {
+      text-align: center;
+      margin-top: 1.5rem;
+      font-size: 0.875rem;
+      color: var(--text-muted);
+    }
+
+    /* Password Strength */
+    .pwd-strength {
+      display: flex;
+      gap: 4px;
+      margin-top: 8px;
+      padding: 0 4px;
+    }
+    
+    .strength-bar {
+      flex: 1;
+      height: 4px;
+      border-radius: 2px;
+      background: rgba(255,255,255,0.1);
+      transition: all 0.3s ease;
+    }
+
+    /* Success State */
+    .success-state {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 2rem 0;
+      animation: fadeIn 0.5s ease;
+    }
+    
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    
+    .success-icon {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background: rgba(0, 210, 255, 0.1);
+      border: 1px solid rgba(0, 210, 255, 0.3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 1.5rem;
+    }
+    
+    .success-icon svg {
+      width: 32px;
+      height: 32px;
+      stroke: var(--accent);
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      fill: none;
+      stroke-dasharray: 50;
+      stroke-dashoffset: 50;
+      animation: drawCheck 0.6s 0.2s cubic-bezier(0.65, 0, 0.45, 1) forwards;
+    }
+    
+    @keyframes drawCheck {
+      to { stroke-dashoffset: 0; }
+    }
+
+    @media (max-width: 768px) {
+      .view-title { font-size: 2.5rem; }
+      .glass-card { padding: 2rem 1.5rem; }
+      .main-wrapper { padding: 0 1rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Video Background Layer -->
+  <div class="video-bg-container">
+    <video id="bg-vid-1" class="active" autoplay loop muted playsinline preload="auto" src="auth-videos/bg_1.mp4"></video>
+    <video id="bg-vid-2" loop muted playsinline preload="none" src="auth-videos/bg_2.mp4"></video>
+    <video id="bg-vid-3" loop muted playsinline preload="none" src="auth-videos/bg_3.mp4"></video>
+    <video id="bg-vid-4" loop muted playsinline preload="none" src="auth-videos/bg_4.mp4"></video>
+    <video id="bg-vid-5" loop muted playsinline preload="none" src="auth-videos/bg_5.mp4"></video>
+    <video id="bg-vid-6" loop muted playsinline preload="none" src="auth-videos/bg_6.mp4"></video>
+    <video id="bg-vid-7" loop muted playsinline preload="none" src="auth-videos/bg_7.mp4"></video>
+    <div class="video-bg-overlay"></div>
+  </div>
+
+
+  <div class="main-wrapper">
+    <!-- Header/Logo -->
+    <div class="logo-container">
+      <div class="logo">unravelld<span>.</span></div>
+      <div class="beta-badge">BETA</div>
+    </div>
+
+    <!-- Views -->
+    <div class="views-container">
+      
+      <!-- 1. LOGIN VIEW -->
+      <div class="view active" id="view-login">
+        <div class="view-header">
+          <h1 class="view-title">Welcome back</h1>
+          <p class="view-subtitle">Sign in to your style intelligence</p>
+        </div>
+        
+        <div class="glass-card">
+          <form id="form-login" onsubmit="handleFormSubmit(event, 'btn-login')">
+            <div class="form-group stagger-1">
+              <label class="field-label" for="login-email">Email address</label>
+              <input type="email" class="input-control" id="login-email" placeholder="you@example.com" required>
+            </div>
+            
+            <div class="form-group stagger-2">
+              <label class="field-label" for="login-pwd">Password</label>
+              <input type="password" class="input-control" id="login-pwd" placeholder="Enter your password" required>
+              <button type="button" class="pwd-toggle" onclick="togglePassword('login-pwd', this)">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                  <circle cx="12" cy="12" r="3"></circle>
+                </svg>
+              </button>
+            </div>
+            
+            <div class="options-row stagger-3">
+              <label class="checkbox-wrap">
+                <input type="checkbox" id="remember-me">
+                <div class="custom-checkbox">
+                  <svg viewBox="0 0 12 12"><polyline points="2.5 6.5 5 9 9.5 3"></polyline></svg>
+                </div>
+                <span>Remember me</span>
+              </label>
+              <a href="#" class="text-link" onclick="switchView('view-forgot', event)">Forgot password?</a>
+            </div>
+            
+            <button type="submit" class="btn-primary stagger-4" id="btn-login">
+              <span class="btn-text">Sign In</span>
+              <div class="loader"></div>
+            </button>
+            
+            <div class="divider stagger-5">
+              <span>or continue with</span>
+            </div>
+            
+            <div class="social-row stagger-5">
+              <button type="button" class="btn-social">
+                <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
+                  <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
+                  <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
+                  <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
+                </svg>
+                Continue with Google
+              </button>
+            </div>
+            
+            <div class="bottom-text stagger-5">
+              Don't have an account? <a href="#" class="text-link" onclick="switchView('view-signup', event)">Sign up</a>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- 2. SIGNUP VIEW -->
+      <div class="view" id="view-signup">
+        <div class="view-header">
+          <h1 class="view-title">Create your profile</h1>
+          <p class="view-subtitle">Begin your personalized fashion journey</p>
+        </div>
+        
+        <div class="glass-card">
+          <form id="form-signup" onsubmit="handleFormSubmit(event, 'btn-signup')">
+            <div class="form-group stagger-1">
+              <label class="field-label" for="signup-name">Full Name</label>
+              <input type="text" class="input-control" id="signup-name" placeholder="John Doe" required>
+            </div>
+            
+            <div class="form-group stagger-2">
+              <label class="field-label" for="signup-email">Email address</label>
+              <input type="email" class="input-control" id="signup-email" placeholder="you@example.com" required>
+            </div>
+            
+            <div class="form-group stagger-3">
+              <label class="field-label" for="signup-pwd">Password</label>
+              <input type="password" class="input-control" id="signup-pwd" placeholder="Create a strong password" required onkeyup="checkStrength(this.value)">
+
+              <button type="button" class="pwd-toggle" onclick="togglePassword('signup-pwd', this)">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                  <circle cx="12" cy="12" r="3"></circle>
+                </svg>
+              </button>
+              <div class="pwd-strength" id="pwd-strength">
+                <div class="strength-bar" id="bar-1"></div>
+                <div class="strength-bar" id="bar-2"></div>
+                <div class="strength-bar" id="bar-3"></div>
+                <div class="strength-bar" id="bar-4"></div>
+              </div>
+            </div>
+            
+            <div class="form-group stagger-4">
+              <label class="field-label" for="signup-confirm">Confirm Password</label>
+              <input type="password" class="input-control" id="signup-confirm" placeholder="Re-enter your password" required>
+            </div>
+            
+            <div class="options-row stagger-5" style="margin-bottom: 1.5rem; justify-content: flex-start;">
+              <label class="checkbox-wrap">
+                <input type="checkbox" required>
+                <div class="custom-checkbox">
+                  <svg viewBox="0 0 12 12"><polyline points="2.5 6.5 5 9 9.5 3"></polyline></svg>
+                </div>
+                <span>I agree to the Terms of Service and Privacy Policy</span>
+              </label>
+            </div>
+            
+            <button type="submit" class="btn-primary stagger-5" id="btn-signup">
+              <span class="btn-text">Create Account</span>
+              <div class="loader"></div>
+            </button>
+            
+            <div class="divider stagger-5">
+              <span>or continue with</span>
+            </div>
+            
+            <div class="social-row stagger-5">
+              <button type="button" class="btn-social">
+                <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
+                  <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
+                  <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
+                  <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
+                </svg>
+                Continue with Google
+              </button>
+            </div>
+            
+            <div class="bottom-text stagger-5">
+              Already have an account? <a href="#" class="text-link" onclick="switchView('view-login', event)">Sign in</a>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- 3. FORGOT PASSWORD VIEW -->
+      <div class="view" id="view-forgot">
+        <div class="view-header">
+          <h1 class="view-title">Reset password</h1>
+          <p class="view-subtitle">We'll send you a magic link</p>
+        </div>
+        
+        <div class="glass-card" id="forgot-card-content">
+          <form id="form-forgot" onsubmit="handleForgotSubmit(event)">
+            <div class="form-group stagger-1">
+              <label class="field-label" for="forgot-email">Email address</label>
+              <input type="email" class="input-control" id="forgot-email" placeholder="you@example.com" required>
+            </div>
+            
+            <button type="submit" class="btn-primary stagger-2" id="btn-forgot" style="margin-top: 1rem;">
+              <span class="btn-text">Send Reset Link</span>
+              <div class="loader"></div>
+            </button>
+            
+            <div class="bottom-text stagger-3" style="margin-top: 2rem;">
+              <a href="#" class="text-link" onclick="switchView('view-login', event)">
+                <span style="display:inline-block; transform:rotate(180deg); margin-right:4px;">➔</span> Back to Sign In
+              </a>
+            </div>
+          </form>
+
+          <!-- Success State (Hidden by default) -->
+          <div class="success-state" id="forgot-success">
+            <div class="success-icon">
+              <svg viewBox="0 0 24 24">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+            </div>
+            <h3 style="font-size: 1.5rem; margin-bottom: 0.5rem; font-weight: 500;">Check your inbox</h3>
+            <p style="color: var(--text-muted); margin-bottom: 2rem;">We've sent a password reset link to your email.</p>
+            <button type="button" class="btn-primary" onclick="switchView('view-login', event)">
+              <span class="btn-text">Return to Login</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    // --- View Switching ---
+    function switchView(viewId, event) {
+      if (event) event.preventDefault();
+      
+      // Hide all views
+      document.querySelectorAll('.view').forEach(view => {
+        view.classList.remove('active');
+      });
+      
+      // Reset forms
+      document.querySelectorAll('form').forEach(form => form.reset());
+      checkStrength(''); // Reset strength meter
+      
+      // Reset forgot success state
+      document.getElementById('form-forgot').style.display = 'block';
+      document.getElementById('forgot-success').style.display = 'none';
+      
+      // Show requested view
+      setTimeout(() => {
+        document.getElementById(viewId).classList.add('active');
+      }, 50);
+    }
+
+    // Password Toggle
+    function togglePassword(inputId, btn) {
+      const input = document.getElementById(inputId);
+      const isPassword = input.type === 'password';
+      input.type = isPassword ? 'text' : 'password';
+      
+      if (isPassword) {
+        btn.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>`;
+      } else {
+        btn.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>`;
+      }
+    }
+
+    // Password Strength
+    function checkStrength(password) {
+      let strength = 0;
+      if (password.length > 5) strength += 1;
+      if (password.match(/[a-z]/) && password.match(/[A-Z]/)) strength += 1;
+      if (password.match(/[0-9]/)) strength += 1;
+      if (password.match(/[^a-zA-Z0-9]/)) strength += 1;
+      
+      const bars = [
+        document.getElementById('bar-1'),
+        document.getElementById('bar-2'),
+        document.getElementById('bar-3'),
+        document.getElementById('bar-4')
+      ];
+      
+      const colors = ['#ff4b4b', '#ffa04b', '#f9db4b', '#4bff83'];
+      
+      bars.forEach((bar, index) => {
+        if (index < strength) {
+          bar.style.background = colors[strength - 1];
+        } else {
+          bar.style.background = 'rgba(255,255,255,0.1)';
+        }
+      });
+    }
+
+    // Form Submission Simulation
+    function handleFormSubmit(e, btnId) {
+      e.preventDefault();
+      const btn = document.getElementById(btnId);
+      btn.classList.add('loading');
+      
+      setTimeout(() => {
+        btn.classList.remove('loading');
+      }, 1500);
+    }
+    
+    function handleForgotSubmit(e) {
+      e.preventDefault();
+      const btn = document.getElementById('btn-forgot');
+      btn.classList.add('loading');
+      
+      setTimeout(() => {
+        btn.classList.remove('loading');
+        document.getElementById('form-forgot').style.display = 'none';
+        document.getElementById('forgot-success').style.display = 'flex';
+      }, 1500);
+    }
+
+    // --- Video Background Cycling ---
+    // Only the active video is ever loaded/decoding; the rest stay paused
+    // and unloaded so they don't compete with the WebGL ripple's render loop.
+    (function() {
+      const videos = document.querySelectorAll('.video-bg-container video');
+      let currentIndex = 0;
+
+      function activate(index) {
+        const video = videos[index];
+        video.preload = 'auto';
+        video.currentTime = 0;
+        video.play().catch(() => {});
+        video.classList.add('active');
+      }
+
+      function deactivate(index) {
+        const video = videos[index];
+        video.classList.remove('active');
+        video.pause();
+        video.removeAttribute('src');
+        video.load();
+        video.src = `auth-videos/bg_${index + 1}.mp4`;
+        video.preload = 'none';
+      }
+
+      function cycleVideo() {
+        const prevIndex = currentIndex;
+        currentIndex = (currentIndex + 1) % videos.length;
+        activate(currentIndex);
+        // Wait for the crossfade to finish before tearing down the old video
+        setTimeout(() => deactivate(prevIndex), 1600);
+      }
+
+      // Cycle every 8 seconds with smooth crossfade
+      setInterval(cycleVideo, 8000);
+    })();
+  </script>
+  
+  <script src="water_overlay.js"></script>
+</body>
+</html>

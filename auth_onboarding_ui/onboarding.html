@@ -1,0 +1,1080 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>unravelld. - Authentication</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&family=Outfit:wght@600&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap');
+
+    :root {
+      --bg-color: #050505;
+      --glass-bg: linear-gradient(135deg, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0.01) 100%);
+      --glass-border: 1px solid rgba(255,255,255,0.08);
+      --glass-border-top: 1px solid rgba(255,255,255,0.15);
+      --glass-border-left: 1px solid rgba(255,255,255,0.12);
+      --glass-shadow: 0 40px 80px rgba(0,0,0,0.8), inset 0 1px 0 rgba(255,255,255,0.1), inset 0 0 40px rgba(255,255,255,0.02);
+      --text-muted: rgba(255,255,255,0.5);
+      --border-color: rgba(255,255,255,0.08);
+      --accent: #00d2ff;
+      --input-bg: rgba(255,255,255,0.04);
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: var(--bg-color);
+      color: #ffffff;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Video Background */
+    .video-bg-container {
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      z-index: 0;
+      overflow: hidden;
+      background: #050505;
+    }
+    .video-bg-container video {
+      position: absolute;
+      top: 50%; left: 50%;
+      min-width: 100%; min-height: 100%;
+      width: auto; height: auto;
+      transform: translate(-50%, -50%) scale(1.05);
+      object-fit: cover;
+      opacity: 0;
+      transition: opacity 1.5s ease;
+    }
+    .video-bg-container video.active {
+      opacity: 1;
+    }
+    .video-bg-overlay {
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(5, 5, 5, 0.45);
+      z-index: 1;
+    }
+
+    /* Particles */
+    #particles {
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    /* Main Container */
+    .main-wrapper {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      max-width: 460px;
+      padding: 0 1.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 2rem;
+    }
+
+    /* Logo & Header */
+    .logo-container {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      justify-content: center;
+    }
+    
+    .logo {
+      font-family: 'Outfit', sans-serif;
+      font-weight: 600;
+      font-size: 1.5rem;
+      letter-spacing: -0.02em;
+    }
+    
+    .logo span {
+      color: var(--accent);
+    }
+    
+    .beta-badge {
+      font-size: 0.65rem;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      padding: 0.2rem 0.5rem;
+      border-radius: 4px;
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.1);
+      color: rgba(255,255,255,0.8);
+    }
+
+    /* Views Container */
+    .views-container {
+      position: relative;
+      width: 100%;
+    }
+
+    .view {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      visibility: hidden;
+      opacity: 0;
+      transform: translateY(20px);
+      transition: all 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+      pointer-events: none;
+    }
+
+    .view.active {
+      position: relative;
+      visibility: visible;
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+
+    /* View Header */
+    .view-header {
+      text-align: center;
+      margin-bottom: 2rem;
+    }
+    
+    .view-title {
+      font-size: 3rem;
+      font-weight: 500;
+      letter-spacing: -0.02em;
+      margin-bottom: 0.5rem;
+      line-height: 1.1;
+    }
+    
+    .view-subtitle {
+      font-family: 'Instrument Serif', serif;
+      font-style: italic;
+      font-size: 1.3rem;
+      color: var(--text-muted);
+    }
+
+    /* Glass Card */
+    .glass-card {
+      background: linear-gradient(160deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0.02) 40%, rgba(0,0,0,0.1) 100%);
+      backdrop-filter: blur(60px) saturate(180%);
+      -webkit-backdrop-filter: blur(60px) saturate(180%);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-top: 1px solid rgba(255,255,255,0.18);
+      border-left: 1px solid rgba(255,255,255,0.14);
+      box-shadow:
+        0 50px 100px rgba(0,0,0,0.6),
+        0 20px 40px rgba(0,0,0,0.4),
+        inset 0 1px 0 rgba(255,255,255,0.12),
+        inset 0 0 60px rgba(255,255,255,0.015);
+      border-radius: 28px;
+      padding: 2.5rem 2.2rem;
+      width: 100%;
+    }
+
+    .form-group {
+      position: relative;
+      margin-bottom: 1.25rem;
+    }
+    
+    .stagger-1 { transition-delay: 50ms; }
+    .stagger-2 { transition-delay: 100ms; }
+    .stagger-3 { transition-delay: 150ms; }
+    .stagger-4 { transition-delay: 200ms; }
+    .stagger-5 { transition-delay: 250ms; }
+
+    .field-label {
+      display: block;
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: rgba(255,255,255,0.55);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-bottom: 0.5rem;
+      padding-left: 1.4rem;
+    }
+
+    .input-control {
+      width: 100%;
+      height: 54px;
+      background: rgba(255,255,255,0.045);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 100px;
+      padding: 0 1.5rem;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 0.95rem;
+      font-weight: 400;
+      color: #fff;
+      outline: none;
+      transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+      box-shadow: inset 0 2px 4px rgba(0,0,0,0.15);
+      letter-spacing: 0.01em;
+    }
+
+    .input-control::placeholder {
+      color: rgba(255,255,255,0.3);
+      font-weight: 400;
+    }
+
+    .input-control:focus {
+      border-color: rgba(0, 210, 255, 0.5);
+      background: rgba(255,255,255,0.06);
+      box-shadow: 
+        inset 0 2px 4px rgba(0,0,0,0.1),
+        0 0 0 3px rgba(0, 210, 255, 0.08),
+        0 0 20px rgba(0, 210, 255, 0.06);
+    }
+
+    .pwd-toggle {
+      position: absolute;
+      right: 1.2rem;
+      bottom: 17px;
+      background: none;
+      border: none;
+      color: rgba(255,255,255,0.4);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.5rem;
+      transition: color 0.3s ease;
+    }
+    
+    .pwd-toggle:hover {
+      color: #fff;
+    }
+
+    /* Options Row */
+    .options-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: -0.25rem;
+      margin-bottom: 1.5rem;
+      font-size: 0.875rem;
+    }
+
+    .checkbox-wrap {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      cursor: pointer;
+      color: var(--text-muted);
+    }
+    
+    .checkbox-wrap input {
+      display: none;
+    }
+    
+    .custom-checkbox {
+      width: 18px;
+      height: 18px;
+      border: 1px solid var(--border-color);
+      border-radius: 4px;
+      background: rgba(255,255,255,0.05);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s ease;
+    }
+    
+    .custom-checkbox svg {
+      width: 10px;
+      height: 10px;
+      fill: none;
+      stroke: var(--accent);
+      stroke-width: 3;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-dasharray: 12;
+      stroke-dashoffset: 12;
+      transition: stroke-dashoffset 0.3s ease;
+    }
+
+    .checkbox-wrap input:checked + .custom-checkbox {
+      border-color: rgba(0, 210, 255, 0.5);
+      background: rgba(0, 210, 255, 0.1);
+    }
+
+    .checkbox-wrap input:checked + .custom-checkbox svg {
+      stroke-dashoffset: 0;
+    }
+
+    .text-link {
+      color: rgba(255,255,255,0.8);
+      text-decoration: none;
+      transition: color 0.2s;
+    }
+    
+    .text-link:hover {
+      color: #fff;
+      text-decoration: underline;
+    }
+
+    /* Primary Button */
+    .btn-primary {
+      width: 100%;
+      height: 54px;
+      background: linear-gradient(135deg, #ffffff 0%, #e8e8e8 100%);
+      color: #0a0a0a;
+      border: none;
+      border-radius: 100px;
+      font-family: inherit;
+      font-size: 0.95rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.8);
+    }
+    
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 30px rgba(0,0,0,0.4), 0 0 40px rgba(255,255,255,0.1), inset 0 1px 0 rgba(255,255,255,0.9);
+    }
+    
+    .btn-primary:active {
+      transform: translateY(0);
+    }
+    
+    .btn-primary .btn-text {
+      position: relative;
+      z-index: 1;
+      transition: opacity 0.2s;
+    }
+    
+    .btn-primary.loading .btn-text {
+      opacity: 0;
+    }
+    
+    .loader {
+      position: absolute;
+      width: 20px;
+      height: 20px;
+      border: 2px solid rgba(0,0,0,0.15);
+      border-top-color: #0a0a0a;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      opacity: 0;
+    }
+    
+    .btn-primary.loading .loader {
+      opacity: 1;
+    }
+    
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Divider */
+    .divider {
+      display: flex;
+      align-items: center;
+      margin: 1.5rem 0;
+      color: var(--text-muted);
+      font-size: 0.875rem;
+    }
+    
+    .divider::before, .divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border-color);
+    }
+    
+    .divider span {
+      padding: 0 1rem;
+    }
+
+    /* Social Buttons */
+    .social-row {
+      display: flex;
+      gap: 1rem;
+    }
+    
+    .btn-social {
+      flex: 1;
+      height: 50px;
+      background: rgba(255,255,255,0.035);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 100px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.6rem;
+      color: rgba(255,255,255,0.85);
+      font-family: inherit;
+      font-size: 0.9rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.04);
+    }
+    
+    .btn-social:hover {
+      background: rgba(255,255,255,0.08);
+      border-color: rgba(255,255,255,0.18);
+      transform: translateY(-2px);
+      box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+    }
+    
+    .btn-social svg {
+      width: 20px;
+      height: 20px;
+    }
+
+    /* Bottom Text */
+    .bottom-text {
+      text-align: center;
+      margin-top: 1.5rem;
+      font-size: 0.875rem;
+      color: var(--text-muted);
+    }
+
+    /* Password Strength */
+    .pwd-strength {
+      display: flex;
+      gap: 4px;
+      margin-top: 8px;
+      padding: 0 4px;
+    }
+    
+    .strength-bar {
+      flex: 1;
+      height: 4px;
+      border-radius: 2px;
+      background: rgba(255,255,255,0.1);
+      transition: all 0.3s ease;
+    }
+
+    /* Success State */
+    .success-state {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 2rem 0;
+      animation: fadeIn 0.5s ease;
+    }
+    
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    
+    .success-icon {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background: rgba(0, 210, 255, 0.1);
+      border: 1px solid rgba(0, 210, 255, 0.3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 1.5rem;
+    }
+    
+    .success-icon svg {
+      width: 32px;
+      height: 32px;
+      stroke: var(--accent);
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      fill: none;
+      stroke-dasharray: 50;
+      stroke-dashoffset: 50;
+      animation: drawCheck 0.6s 0.2s cubic-bezier(0.65, 0, 0.45, 1) forwards;
+    }
+    
+    @keyframes drawCheck {
+      to { stroke-dashoffset: 0; }
+    }
+
+      @media (max-width: 768px) {
+        .view-title { font-size: 2.5rem; }
+        .glass-card { padding: 2rem 1.5rem; }
+        .main-wrapper { padding: 0 1rem; }
+      }
+
+      /* Premium Pills */
+      .features-pills { display: flex; gap: 0.8rem; flex-wrap: wrap; }
+      .f-pill {
+          padding: 0.8rem 1.8rem; border-radius: 100px; font-size: 1rem;
+          font-weight: 500; color: rgba(255,255,255,0.7);
+          background: rgba(255,255,255,0.06);
+          border: 1px solid rgba(255,255,255,0.1);
+          cursor: pointer; transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+          font-family: inherit;
+          backdrop-filter: blur(10px);
+      }
+      .f-pill:hover {
+          background: rgba(255,255,255,0.12);
+          color: #fff;
+          border-color: rgba(255,255,255,0.3);
+      }
+      .f-pill.active {
+          background: #fff !important; 
+          color: #000 !important;
+          border-color: #fff !important;
+          box-shadow: 0 0 20px rgba(255,255,255,0.2);
+      }
+
+      .btn-icon {
+          width: 52px; height: 52px; border-radius: 50%;
+          background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1);
+          color: #fff; display: flex; align-items: center; justify-content: center;
+          cursor: pointer; transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1); flex-shrink: 0;
+          backdrop-filter: blur(10px);
+      }
+      .btn-icon:hover {
+          background: rgba(255,255,255,0.15); border-color: rgba(255,255,255,0.3);
+          transform: translateX(-2px);
+      }
+  </style>
+</head>
+<body>
+
+  <!-- Video Background Layer -->
+  <div class="video-bg-container">
+    <video id="bg-vid-1" class="active" autoplay loop muted playsinline src="auth-videos/bg_1.mp4"></video>
+    <video id="bg-vid-2" autoplay loop muted playsinline src="auth-videos/bg_2.mp4"></video>
+    <video id="bg-vid-3" autoplay loop muted playsinline src="auth-videos/bg_3.mp4"></video>
+    <video id="bg-vid-4" autoplay loop muted playsinline src="auth-videos/bg_4.mp4"></video>
+    <video id="bg-vid-5" autoplay loop muted playsinline src="auth-videos/bg_5.mp4"></video>
+    <video id="bg-vid-6" autoplay loop muted playsinline src="auth-videos/bg_6.mp4"></video>
+    <video id="bg-vid-7" autoplay loop muted playsinline src="auth-videos/bg_7.mp4"></video>
+    <div class="video-bg-overlay" style="backdrop-filter: blur(25px); -webkit-backdrop-filter: blur(25px); background: rgba(0,0,0,0.4);"></div>
+  </div>
+
+
+  <div class="main-wrapper">
+    <!-- Header/Logo -->
+    <div class="logo-container">
+      <div class="logo">unravelld<span>.</span></div>
+      <div class="beta-badge">BETA</div>
+    </div>
+
+    <!-- Wizard Progress -->
+    <div class="progress-container" style="width: 100%; max-width: 440px; margin: 0 auto 2rem auto;">
+      <div class="progress-bar" style="height: 4px; background: rgba(255,255,255,0.1); border-radius: 4px; overflow: hidden; position: relative;">
+        <div class="progress-fill" id="progress-fill" style="position: absolute; top: 0; left: 0; height: 100%; width: 20%; background: #fff; transition: width 0.6s cubic-bezier(0.16, 1, 0.3, 1);"></div>
+      </div>
+      <div class="progress-steps" style="display: flex; justify-content: space-between; margin-top: 1rem;">
+        <span class="step-dot active" style="width: 8px; height: 8px; border-radius: 50%; background: #fff;"></span>
+        <span class="step-dot" style="width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,0.2);"></span>
+        <span class="step-dot" style="width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,0.2);"></span>
+        <span class="step-dot" style="width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,0.2);"></span>
+        <span class="step-dot" style="width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,0.2);"></span>
+      </div>
+    </div>
+
+    <!-- Views -->
+    <div class="views-container">
+      
+      <!-- 1. BASICS VIEW -->
+      <div class="view active" id="step-1">
+        <div class="view-header">
+          <h1 class="view-title">Let's get personal</h1>
+          <p class="view-subtitle">Tell us a bit about yourself.</p>
+        </div>
+        
+        <div class="glass-card">
+          <div class="form-group stagger-1">
+            <label class="field-label">Full Name</label>
+            <input type="text" class="input-control" placeholder="Jane Doe">
+          </div>
+          
+          <div class="options-row stagger-2" style="margin-bottom: 1.5rem;">
+            <div class="form-group" style="width: 100%;">
+              <label class="field-label">Age</label>
+              <input type="number" id="input-age" class="input-control" placeholder="25" min="1" max="100" step="1">
+            </div>
+          </div>
+          
+          <div class="form-group stagger-3">
+            <label class="field-label">Gender</label>
+            <div class="features-pills pill-selector" style="justify-content: flex-start; gap: 1rem;">
+              <button type="button" class="f-pill active" onclick="togglePill(this)">Female</button>
+              <button type="button" class="f-pill" onclick="togglePill(this)">Male</button>
+              <button type="button" class="f-pill" onclick="togglePill(this)">Other</button>
+            </div>
+          </div>
+          
+          <button type="button" class="btn-primary stagger-4" style="margin-top: 1.5rem;" onclick="switchWizardStep(2)">
+            <span class="btn-text">Continue</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 2. COLORS VIEW -->
+      <div class="view" id="step-2">
+        <div class="view-header">
+          <h1 class="view-title">Color Palette</h1>
+          <p class="view-subtitle">What colors speak to you?</p>
+        </div>
+        
+        <div class="glass-card" style="max-width: 800px; width: 95%;">
+          <div style="display: flex; gap: 3rem; flex-wrap: wrap;">
+            
+            <!-- Favorite Colors -->
+            <div style="flex: 1; min-width: 250px;" class="stagger-1">
+              <label class="field-label" style="text-align: center; margin-bottom: 0.5rem;">Favorite Colors (Max 5)</label>
+              <div id="picker-fav" style="margin: 1.5rem 0; display:flex; justify-content:center;"></div>
+              <button type="button" class="f-pill" style="width: 100%; text-align: center; border-style: dashed; justify-content:center; display:flex;" onclick="addFavColor()">+ Add to Favorites</button>
+              
+              <div id="fav-palette" style="display: flex; gap: 0.8rem; flex-wrap: wrap; margin-top: 1.5rem; justify-content: center; min-height: 40px;">
+                <!-- JS chips here -->
+              </div>
+            </div>
+
+            <!-- Avoid Colors -->
+            <div style="flex: 1; min-width: 250px;" class="stagger-2">
+              <label class="field-label" style="text-align: center; margin-bottom: 0.5rem;">Colors to Avoid (Max 5)</label>
+              <div id="picker-avoid" style="margin: 1.5rem 0; display:flex; justify-content:center;"></div>
+              <button type="button" class="f-pill" style="width: 100%; text-align: center; border-style: dashed; justify-content:center; display:flex;" onclick="addAvoidColor()">+ Add to Avoided</button>
+              
+              <div id="avoid-palette" style="display: flex; gap: 0.8rem; flex-wrap: wrap; margin-top: 1.5rem; justify-content: center; min-height: 40px;">
+                <!-- JS chips here -->
+              </div>
+            </div>
+
+          </div>
+          
+          <div style="display: flex; gap: 1rem; margin-top: 3rem; justify-content: center;" class="stagger-3">
+            <button type="button" class="btn-icon" onclick="switchWizardStep(1)" title="Back">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+            </button>
+            <button type="button" class="btn-primary" onclick="switchWizardStep(3)"><span class="btn-text">Continue</span></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. MEASUREMENTS VIEW -->
+      <div class="view" id="step-3">
+        <div class="view-header">
+          <h1 class="view-title">Your Measurements</h1>
+          <p class="view-subtitle">For the perfect AI fit prediction.</p>
+        </div>
+        
+        <div class="glass-card">
+          <div style="display: flex; gap: 1rem; margin-bottom: 1.5rem;" class="stagger-1">
+            <div class="form-group" style="flex:1;">
+              <label class="field-label">Height (cm)</label>
+              <input type="number" id="input-height" class="input-control" placeholder="170" min="120" max="220" step="1">
+              <span id="hint-height" style="font-size: 0.7rem; color: rgba(255,255,255,0.35); margin-top: 4px; display: block;">120 – 220 cm</span>
+            </div>
+            <div class="form-group" style="flex:1;">
+              <label class="field-label">Waist (in)</label>
+              <input type="number" id="input-waist" class="input-control" placeholder="32" min="20" max="60" step="0.5">
+              <span id="hint-waist" style="font-size: 0.7rem; color: rgba(255,255,255,0.35); margin-top: 4px; display: block;">20 – 60 in</span>
+            </div>
+          </div>
+          
+          <div style="display: flex; gap: 1rem; margin-bottom: 1.5rem;" class="stagger-2">
+            <div class="form-group" style="flex:1;">
+              <label class="field-label">Chest / Bust (in)</label>
+              <input type="number" id="input-chest" class="input-control" placeholder="38" min="26" max="62" step="0.5">
+              <span id="hint-chest" style="font-size: 0.7rem; color: rgba(255,255,255,0.35); margin-top: 4px; display: block;">26 – 62 in</span>
+            </div>
+            <div class="form-group" style="flex:1;">
+              <label class="field-label">Inseam (in)</label>
+              <input type="number" id="input-inseam" class="input-control" placeholder="30" min="24" max="38" step="0.5">
+              <span id="hint-inseam" style="font-size: 0.7rem; color: rgba(255,255,255,0.35); margin-top: 4px; display: block;">24 – 38 in</span>
+            </div>
+          </div>
+          
+          <div style="display: flex; gap: 1rem; margin-top: 2rem;" class="stagger-3">
+            <button type="button" class="btn-icon" onclick="switchWizardStep(2)" title="Back">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+            </button>
+            <button type="button" class="btn-primary" onclick="switchWizardStep(4)"><span class="btn-text">Continue</span></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. SKIN TONE VIEW -->
+      <div class="view" id="step-4">
+        <div class="view-header">
+          <h1 class="view-title">Skin Tone Analysis</h1>
+          <p class="view-subtitle">Upload a selfie to extract your palette.</p>
+        </div>
+        
+        <div class="glass-card">
+          <div class="stagger-1" style="border: 1px dashed rgba(255,255,255,0.3); border-radius: 12px; padding: 3rem 1rem; text-align: center; cursor: pointer; transition: all 0.3s ease;" onmouseover="this.style.background='rgba(255,255,255,0.05)';" onmouseout="this.style.background='transparent';">
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.6)" stroke-width="1.5" style="margin-bottom: 1rem;">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/>
+            </svg>
+            <p style="color: #fff; font-weight: 500;">Drag & Drop selfie here</p>
+            <p style="color: var(--text-muted); font-size: 0.85rem; margin-top: 0.5rem;">Max 5MB (JPEG/PNG)</p>
+          </div>
+          
+          <div style="display: flex; gap: 1rem; margin-top: 2rem;" class="stagger-2">
+            <button type="button" class="btn-icon" onclick="switchWizardStep(3)" title="Back">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+            </button>
+            <button type="button" class="btn-primary" onclick="switchWizardStep(5)"><span class="btn-text">Extract & Continue</span></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 5. FAMILY BUILDER VIEW -->
+      <div class="view" id="step-5">
+        <div class="view-header">
+          <h1 class="view-title">Family Builder</h1>
+          <p class="view-subtitle">Add profiles for matching family outfits.</p>
+        </div>
+        
+        <div class="glass-card">
+          <div class="stagger-1" style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 1rem; display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem;">
+            <div style="width:40px; height:40px; border-radius:50%; background: linear-gradient(135deg, #a8ff78, #78ffd6); color:#000; display:flex; align-items:center; justify-content:center; font-weight:600;">JD</div>
+            <div>
+              <p style="color:#fff; font-weight:500;">Jane Doe</p>
+              <p style="color:var(--text-muted); font-size:0.85rem;">Primary Profile (You)</p>
+            </div>
+          </div>
+          
+          <button type="button" class="btn-secondary stagger-2 add-member-btn" style="width: 100%; border-style: dashed;" onclick="openFamilyModal()">
+            + Add Family Member
+          </button>
+          
+          <div style="display: flex; gap: 1rem; margin-top: 2rem;" class="stagger-3">
+            <button type="button" class="btn-icon" onclick="switchWizardStep(4)" title="Back">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+            </button>
+            <button type="button" class="btn-primary" onclick="window.location.href='/'"><span class="btn-text">Complete Profile</span></button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Family Modal (Hidden by default) -->
+    <div class="modal-overlay" id="family-modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.6); backdrop-filter:blur(10px); z-index:1000; align-items:center; justify-content:center; opacity:0; transition:opacity 0.3s ease;">
+      <div class="glass-card modal-content" style="width: 90%; max-width: 480px; transform:translateY(20px); transition:transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 2rem;">
+          <h2 style="color:#fff; font-family:'Instrument Serif', serif; font-size:2rem; font-weight:normal; margin:0;">Add Family Member</h2>
+          <button type="button" onclick="closeFamilyModal()" style="background:transparent; border:none; color:rgba(255,255,255,0.6); cursor:pointer;">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          </button>
+        </div>
+        
+        <div class="form-group" style="margin-bottom: 1.5rem;">
+          <label class="field-label">Relationship</label>
+          <div class="features-pills pill-selector" style="justify-content: flex-start; gap: 1rem;">
+            <button type="button" class="f-pill active" onclick="togglePill(this)">Spouse</button>
+            <button type="button" class="f-pill" onclick="togglePill(this)">Child</button>
+            <button type="button" class="f-pill" onclick="togglePill(this)">Sibling</button>
+          </div>
+        </div>
+        
+        <div class="form-group" style="margin-bottom: 1.5rem;">
+          <label class="field-label">Name</label>
+          <input type="text" class="input-control" placeholder="John">
+        </div>
+        
+        <p style="color:var(--text-muted); font-size:0.85rem; margin-bottom: 2rem;">You can specify their sizes and colors later in their profile settings.</p>
+        
+        <div style="display: flex; gap: 1rem;">
+          <button type="button" class="btn-secondary" onclick="closeFamilyModal()">Cancel</button>
+          <button type="button" class="btn-primary" onclick="addFamilyMember()"><span class="btn-text">Save Profile</span></button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Modal Functions
+    function openFamilyModal() {
+      const modal = document.getElementById('family-modal');
+      modal.style.display = 'flex';
+      // trigger reflow
+      void modal.offsetWidth;
+      modal.style.opacity = '1';
+      modal.querySelector('.modal-content').style.transform = 'translateY(0)';
+    }
+    
+    function closeFamilyModal() {
+      const modal = document.getElementById('family-modal');
+      modal.style.opacity = '0';
+      modal.querySelector('.modal-content').style.transform = 'translateY(20px)';
+      setTimeout(() => { modal.style.display = 'none'; }, 300);
+    }
+    
+    function addFamilyMember() {
+      // Simulate adding a member
+      const btn = event.currentTarget;
+      btn.classList.add('loading');
+      setTimeout(() => {
+        btn.classList.remove('loading');
+        closeFamilyModal();
+        
+        // Add mock card
+        const list = document.querySelector('.view#step-5 .glass-card');
+        const newCard = document.createElement('div');
+        newCard.className = 'stagger-1';
+        newCard.style.cssText = 'background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 1rem; display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; animation: slideUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;';
+        newCard.innerHTML = `
+          <div style="width:40px; height:40px; border-radius:50%; background: linear-gradient(135deg, #ff9a9e, #fecfef); color:#000; display:flex; align-items:center; justify-content:center; font-weight:600;">JH</div>
+          <div>
+            <p style="color:#fff; font-weight:500;">John Doe</p>
+            <p style="color:var(--text-muted); font-size:0.85rem;">Spouse</p>
+          </div>
+        `;
+        list.insertBefore(newCard, document.querySelector('.add-member-btn') || list.children[1]);
+      }, 800);
+    }
+    // --- Wizard Switching ---
+    // --- Age-based measurement constraints ---
+    const CONSTRAINTS = [
+      { age: [1, 3],    height: [70, 100],  waist: [15, 20], chest: [16, 22], inseam: [7, 12]  },
+      { age: [4, 6],    height: [95, 125],  waist: [18, 23], chest: [20, 26], inseam: [11, 17] },
+      { age: [7, 9],    height: [115, 145], waist: [20, 27], chest: [23, 30], inseam: [15, 22] },
+      { age: [10, 12],  height: [130, 165], waist: [22, 30], chest: [26, 34], inseam: [20, 28] },
+      { age: [13, 17],  height: [145, 195], waist: [24, 38], chest: [28, 42], inseam: [24, 34] },
+      { age: [18, 100], height: [140, 220], waist: [22, 60], chest: [26, 62], inseam: [24, 38] }
+    ];
+
+    function getConstraintsForAge(age) {
+      for (const c of CONSTRAINTS) {
+        if (age >= c.age[0] && age <= c.age[1]) return c;
+      }
+      return CONSTRAINTS[CONSTRAINTS.length - 1]; // default to adult
+    }
+
+    function applyMeasurementConstraints() {
+      const ageInput = document.getElementById('input-age');
+      const age = parseInt(ageInput?.value) || 25;
+      const c = getConstraintsForAge(age);
+
+      const fields = ['height', 'waist', 'chest', 'inseam'];
+      const units = { height: 'cm', waist: 'in', chest: 'in', inseam: 'in' };
+
+      fields.forEach(field => {
+        const input = document.getElementById('input-' + field);
+        const hint = document.getElementById('hint-' + field);
+        if (!input) return;
+
+        const [min, max] = c[field];
+        input.min = min;
+        input.max = max;
+        input.placeholder = Math.round((min + max) / 2);
+
+        // Clamp existing value if out of new range
+        if (input.value) {
+          const val = parseFloat(input.value);
+          if (val < min) input.value = min;
+          if (val > max) input.value = max;
+        }
+
+        if (hint) hint.textContent = `${min} – ${max} ${units[field]}`;
+      });
+    }
+
+    function switchWizardStep(stepNum) {
+      // If navigating TO step 3, apply age-based constraints
+      if (stepNum === 3) applyMeasurementConstraints();
+
+      // Hide all steps
+      document.querySelectorAll('.view').forEach(el => {
+        el.classList.remove('active');
+      });
+      
+      // Show target step
+      const target = document.getElementById('step-' + stepNum);
+      if (target) target.classList.add('active');
+      
+      // Update progress bar
+      const progressFill = document.getElementById('progress-fill');
+      progressFill.style.width = (stepNum * 20) + '%';
+      
+      // Update dots
+      const dots = document.querySelectorAll('.step-dot');
+      dots.forEach((dot, index) => {
+        if (index < stepNum) {
+          dot.classList.add('active');
+          dot.style.background = '#fff';
+        } else {
+          dot.classList.remove('active');
+          dot.style.background = 'rgba(255,255,255,0.2)';
+        }
+      });
+    }
+
+    // Interactive form elements
+    function togglePill(btn) {
+        const parent = btn.closest('.pill-selector');
+        if (parent) {
+            parent.querySelectorAll('.f-pill').forEach(b => {
+                b.classList.remove('active');
+            });
+        }
+        btn.classList.add('active');
+    }
+
+    // Password Toggle
+    function togglePassword(inputId, btn) {
+      const input = document.getElementById(inputId);
+      const isPassword = input.type === 'password';
+      input.type = isPassword ? 'text' : 'password';
+      
+      if (isPassword) {
+        btn.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>`;
+      } else {
+        btn.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>`;
+      }
+    }
+
+    // Password Strength
+    function checkStrength(password) {
+      let strength = 0;
+      if (password.length > 5) strength += 1;
+      if (password.match(/[a-z]/) && password.match(/[A-Z]/)) strength += 1;
+      if (password.match(/[0-9]/)) strength += 1;
+      if (password.match(/[^a-zA-Z0-9]/)) strength += 1;
+      
+      const bars = [
+        document.getElementById('bar-1'),
+        document.getElementById('bar-2'),
+        document.getElementById('bar-3'),
+        document.getElementById('bar-4')
+      ];
+      
+      const colors = ['#ff4b4b', '#ffa04b', '#f9db4b', '#4bff83'];
+      
+      bars.forEach((bar, index) => {
+        if (index < strength) {
+          bar.style.background = colors[strength - 1];
+        } else {
+          bar.style.background = 'rgba(255,255,255,0.1)';
+        }
+      });
+    }
+
+    // Form Submission Simulation
+    function handleFormSubmit(e, btnId) {
+      e.preventDefault();
+      const btn = document.getElementById(btnId);
+      btn.classList.add('loading');
+      
+      setTimeout(() => {
+        btn.classList.remove('loading');
+      }, 1500);
+    }
+    
+    function handleForgotSubmit(e) {
+      e.preventDefault();
+      const btn = document.getElementById('btn-forgot');
+      btn.classList.add('loading');
+      
+      setTimeout(() => {
+        btn.classList.remove('loading');
+        document.getElementById('form-forgot').style.display = 'none';
+        document.getElementById('forgot-success').style.display = 'flex';
+      }, 1500);
+    }
+
+    // --- Video Background Cycling ---
+    (function() {
+      const videos = document.querySelectorAll('.video-bg-container video');
+      let currentIndex = 0;
+      
+      function cycleVideo() {
+        videos[currentIndex].classList.remove('active');
+        currentIndex = (currentIndex + 1) % videos.length;
+        videos[currentIndex].classList.add('active');
+      }
+      
+      // Cycle every 8 seconds with smooth crossfade
+      setInterval(cycleVideo, 8000);
+      cycleVideo();
+    })();
+  </script>
+  
+  <script src="https://cdn.jsdelivr.net/npm/@jaames/iro@5"></script>
+  <script>
+    // Initialize Color Pickers using iro.js
+    let colorPickerFav, colorPickerAvoid;
+    const maxColors = 5;
+    const favColors = [];
+    const avoidColors = [];
+
+    document.addEventListener('DOMContentLoaded', () => {
+        colorPickerFav = new iro.ColorPicker("#picker-fav", {
+            width: 200,
+            color: "#6c5ce7",
+            borderWidth: 2,
+            borderColor: "rgba(255,255,255,0.2)",
+            layout: [
+                { component: iro.ui.Wheel },
+                { component: iro.ui.Slider, options: { sliderType: 'value' } }
+            ]
+        });
+
+        colorPickerAvoid = new iro.ColorPicker("#picker-avoid", {
+            width: 200,
+            color: "#ff4b4b",
+            borderWidth: 2,
+            borderColor: "rgba(255,255,255,0.2)",
+            layout: [
+                { component: iro.ui.Wheel },
+                { component: iro.ui.Slider, options: { sliderType: 'value' } }
+            ]
+        });
+    });
+
+    function addFavColor() {
+        if (favColors.length >= maxColors) return alert("Maximum 5 favorite colors allowed.");
+        const hex = colorPickerFav.color.hexString;
+        if (favColors.includes(hex)) return; // Prevent dupes
+        
+        favColors.push(hex);
+        renderPalette('fav-palette', favColors, (color) => {
+            favColors.splice(favColors.indexOf(color), 1);
+            renderPalette('fav-palette', favColors, arguments.callee);
+        });
+    }
+
+    function addAvoidColor() {
+        if (avoidColors.length >= maxColors) return alert("Maximum 5 avoided colors allowed.");
+        const hex = colorPickerAvoid.color.hexString;
+        if (avoidColors.includes(hex)) return; // Prevent dupes
+        
+        avoidColors.push(hex);
+        renderPalette('avoid-palette', avoidColors, (color) => {
+            avoidColors.splice(avoidColors.indexOf(color), 1);
+            renderPalette('avoid-palette', avoidColors, arguments.callee);
+        });
+    }
+
+    function renderPalette(containerId, colorArray, onRemove) {
+        const container = document.getElementById(containerId);
+        container.innerHTML = '';
+        colorArray.forEach(color => {
+            const chip = document.createElement('div');
+            chip.style.cssText = `width: 36px; height: 36px; border-radius: 50%; background: ${color}; border: 2px solid rgba(255,255,255,0.4); cursor: pointer; position: relative; box-shadow: 0 4px 10px rgba(0,0,0,0.2); transition: transform 0.2s;`;
+            chip.title = "Click to remove";
+            chip.onmouseover = () => chip.style.transform = 'scale(1.1)';
+            chip.onmouseout = () => chip.style.transform = 'scale(1)';
+            chip.onclick = () => onRemove(color);
+            container.appendChild(chip);
+        });
+    }
+  </script>
+  <script src="water_overlay.js"></script>
+</body>
+</html>
