@@ -1,0 +1,32 @@
+{
+  "brand_id": "bareeze",
+  "brand_name": "Bareeze",
+  "engine_type": "static",
+  "base_url": "https://www.bareeze.com",
+  "enabled": true,
+  "rate_limit_seconds": 2.0,
+  "currency": "PKR",
+  "pagination": {
+    "max_pages": 20,
+    "page_size": 250
+  },
+  "option_aliases": {
+    "color": ["color", "colour", "colors", "colours", "couleur", "shade", "colorway", "rang"],
+    "size": ["size", "sizes", "taille", "saiz"]
+  },
+  "exclude_url_suffixes": ["/collections/sale", "/collections/all", "/collections/new-arrivals"],
+  "demographic_priority": ["Women"],
+  "categories": [
+    { "url": "https://www.bareeze.com/women", "demographic": "Women", "tags": [] }
+  ],
+  "selectors": {
+    "product_card": ".product-item, .product-tile",
+    "title": ".product-item-link::text, .product-name a::text",
+    "price": ".price-wrapper .price::text, .special-price .price::text",
+    "original_price": ".old-price .price::text",
+    "image": ".product-image-photo::attr(src)",
+    "link": ".product-item-link::attr(href), .product-name a::attr(href)",
+    "next_page": ".pages-item-next a::attr(href)"
+  },
+  "extra": {}
+}

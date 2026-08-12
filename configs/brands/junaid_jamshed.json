@@ -1,0 +1,42 @@
+{
+  "brand_id": "junaid_jamshed",
+  "brand_name": "Junaid Jamshed",
+  "engine_type": "shopify",
+  "base_url": "https://www.junaidjamshed.com",
+  "enabled": true,
+  "rate_limit_seconds": 1.0,
+  "currency": "PKR",
+  "pagination": {
+    "max_pages": 20,
+    "page_size": 250
+  },
+  "option_aliases": {
+    "color": [
+      "color",
+      "colour",
+      "colors",
+      "colours",
+      "couleur",
+      "shade",
+      "colorway",
+      "rang"
+    ],
+    "size": [
+      "size",
+      "sizes",
+      "taille",
+      "saiz"
+    ]
+  },
+  "exclude_url_suffixes": [
+    "/collections/sale",
+    "/collections/all",
+    "/collections/new-arrivals"
+  ],
+  "demographic_priority": [
+    "Women",
+    "Men"
+  ],
+  "categories": [],
+  "extra": {}
+}

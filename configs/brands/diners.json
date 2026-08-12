@@ -1,0 +1,48 @@
+{
+  "brand_id": "diners",
+  "brand_name": "Diners",
+  "engine_type": "shopify",
+  "base_url": "https://diners.com.pk",
+  "enabled": true,
+  "rate_limit_seconds": 1.0,
+  "currency": "PKR",
+  "pagination": {
+    "max_pages": 20,
+    "page_size": 250
+  },
+  "option_aliases": {
+    "color": [
+      "color",
+      "colour",
+      "colors",
+      "colours",
+      "couleur",
+      "shade",
+      "colorway",
+      "rang"
+    ],
+    "size": [
+      "size",
+      "sizes",
+      "taille",
+      "saiz"
+    ]
+  },
+  "exclude_url_suffixes": [
+    "/collections/sale",
+    "/collections/all",
+    "/collections/new-arrivals"
+  ],
+  "demographic_priority": [
+    "Men"
+  ],
+  "categories": [
+    {
+      "url_suffix": "/collections/diners-men",
+      "demographic": "Men",
+      "tags": [],
+      "url": ""
+    }
+  ],
+  "extra": {}
+}

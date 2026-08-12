@@ -1,0 +1,26 @@
+{
+  "brand_id": "pepperland",
+  "brand_name": "Pepperland",
+  "engine_type": "shopify",
+  "base_url": "https://pepperland.pk",
+  "enabled": false,
+  "rate_limit_seconds": 1.0,
+  "currency": "PKR",
+  "pagination": {
+    "max_pages": 20,
+    "page_size": 250
+  },
+  "option_aliases": {
+    "color": ["color", "colour", "colors", "colours", "couleur", "shade", "colorway", "rang"],
+    "size": ["size", "sizes", "taille", "saiz"]
+  },
+  "exclude_url_suffixes": ["/collections/sale", "/collections/all", "/collections/new-arrivals"],
+  "demographic_priority": ["Kids", "Boys", "Girls"],
+  "categories": [
+    { "url_suffix": "/collections/boys", "demographic": "Boys", "tags": [] },
+    { "url_suffix": "/collections/girls", "demographic": "Girls", "tags": [] }
+  ],
+  "extra": {
+    "note": "redirects to beechtree.pk"
+  }
+}

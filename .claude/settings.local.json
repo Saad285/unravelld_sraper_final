@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python -c ' *)",
+      "Read(//d/FYP/StyleScout_latest/**)",
+      "Bash(python -m stylescout_scraper --test-db)",
+      "Bash(python -m stylescout_scraper --engines shopify --brands alkaram -v)",
+      "Bash(tee \"C:\\\\Users\\\\hjaha\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\D--FYP-StyleScout-latest-stylescout-scraper\\\\cd6e7dc2-eb54-4d16-9301-64910ce14781\\\\scratchpad\\\\alkaram_run.log\")",
+      "Bash(rm -f \"C:\\\\Users\\\\hjaha\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\D--FYP-StyleScout-latest-stylescout-scraper\\\\cd6e7dc2-eb54-4d16-9301-64910ce14781\\\\scratchpad\\\\alkaram_run.log\" \"C:\\\\Users\\\\hjaha\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\D--FYP-StyleScout-latest-stylescout-scraper\\\\cd6e7dc2-eb54-4d16-9301-64910ce14781\\\\tasks\\\\b372s5z0b.output\" *)",
+      "Bash(python -m py_compile color_extraction/modal_pipeline.py)"
+    ]
+  }
+}
